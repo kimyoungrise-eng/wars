@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react';
 import { Shield, Skull, Swords, Zap } from 'lucide-react';
 import type { Clip } from '../game/motion';
 import type { Team, UnitType } from '../game/units';
 import { CLASSIC_UNITS } from '../game/units';
+import { getCachedPortrait, requestPortrait } from '../game/portraits';
 import type { Tool } from '../game/Game';
 
 export function Brand() {
@@ -58,6 +60,68 @@ function CustomPortrait({ type, team }: { type: UnitType; team: Team }) {
             : type === 'reaper' ? '#181924'
             : type === 'giant' ? '#7c5338'
             : type === 'general' ? '#3f4f42'
+            : type === 'usMarine' ? '#556442'
+            : type === 'janissary' ? c
+            : type === 'immortal' ? '#c89a38'
+            : type === 'zulu' ? '#6b432c'
+            : type === 'hussar' ? '#8c9fb8'
+            : type === 'templar' ? '#f2efe6'
+            : type === 'rajput' ? '#b85028'
+            : type === 'cossack' ? d
+            : type === 'maori' ? '#a8754b'
+            : type === 'shaolin' ? '#e68c28'
+            : type === 'landsknecht' ? c
+            : type === 'terracotta' ? '#b88b6d'
+            : type === 'napoleonic' ? '#1f2e4f'
+            : type === 'grenadier' ? c
+            : type === 'phalanx' ? '#c89b44'
+            : type === 'dacian' ? '#8f2e2e'
+            : type === 'varangian' ? '#6e2b9e'
+            : type === 'iberian' ? '#b85038'
+            : type === 'kushite' ? '#5e3c28'
+            : type === 'kalari' ? '#a87042'
+            : type === 'scythian' ? '#267a7e'
+            : type === 'assyrian' ? '#8a6d38'
+            : type === 'cataphract' ? '#9e7c3e'
+            : type === 'celtic' ? '#3a6eb0'
+            : type === 'gurkha' ? '#58623c'
+            : type === 'carthaginian' ? '#6e2b9e'
+            : type === 'caveman' || type === 'neanderthal' ? '#7a5436'
+            : type === 'boneArcher' ? '#8f7254'
+            : type === 'slinger' ? '#b0824a'
+            : type === 'jungleHunter' ? '#2c7a48'
+            : type === 'masai' ? '#a82e24'
+            : type === 'apache' ? '#9e5c34'
+            : type === 'amazon' ? '#a84432'
+            : type === 'assassin' ? '#d8d4ca'
+            : type === 'ronin' ? '#6e4f28'
+            : type === 'plagueDoctor' ? '#252834'
+            : type === 'pict' ? '#2a5a9e'
+            : type === 'bear' ? '#5c3c24'
+            : type === 'lion' ? '#b88238'
+            : type === 'sabertooth' ? '#a87842'
+            : type === 'direWolf' ? '#585c66'
+            : type === 'boomerang' ? '#c86a2a'
+            : type === 'thief' ? '#2c303b'
+            : type === 'flamethrower' ? '#b84820'
+            : type === 'medic' ? '#e8ecef'
+            : type === 'golem' ? '#6c7268'
+            : type === 'titan' ? '#b83c18'
+            : type === 'anubis' ? '#222838'
+            : type === 'wukong' ? '#c82e28'
+            : type === 'thor' ? '#3a6eb8'
+            : type === 'garuda' ? '#d9a428'
+            : type === 'medusa' ? '#2d7a42'
+            : type === 'oni' ? '#9e2226'
+            : type === 'trebuchet' ? '#7b4929'
+            : type === 'hwacha' ? '#a83c24'
+            : type === 'organGun' ? '#8c6a32'
+            : type === 'bombard' ? '#4a4d52'
+            : type === 'batteringRam' ? '#5d422d'
+            : type === 'greekFire' ? '#c86b1a'
+            : type === 'siegeTower' ? '#7a4e2c'
+            : type === 'nestOfBees' ? '#9e2824'
+            : type === 'mortar' ? '#5c4b32'
             : type === 'cyborg' ? '#4a5d70'
             : type === 'paladin' ? '#e6eef8'
             : c
@@ -405,13 +469,290 @@ function CustomPortrait({ type, team }: { type: UnitType; team: Team }) {
         <rect x="37" y="34" width="22" height="4" rx="2" fill="#ff2b44" stroke="none" />
         <rect x="40" y="45" width="16" height="4" rx="1.5" fill="#526982" />
       </>}
+
+      {type === 'janissary' && <>
+        <circle cx="48" cy="45" r="13" fill="#d99f72" />
+        <path d="M36 49 Q48 66 60 49 Q48 54 36 49 Z" fill="#2a1e18" />
+        <path d="M33 36 L35 12 H61 L63 36 Z" fill="#f7f3ea" />
+        <rect x="33" y="32" width="30" height="5" fill="#ffd23f" />
+        <path d="M48 16 Q56 6 58 24" fill="none" stroke={c} strokeWidth="4" />
+        <circle cx="43" cy="43" r="2.1" fill={ink} stroke="none" />
+        <circle cx="53" cy="43" r="2.1" fill={ink} stroke="none" />
+      </>}
+
+      {type === 'immortal' && <>
+        <path d="M31 48 Q30 18 48 16 Q66 18 65 48 Z" fill={c} />
+        <rect x="34" y="32" width="28" height="12" rx="4" fill="#d49c6e" />
+        <path d="M32 30 Q48 25 64 30" fill="none" stroke="#ffd23f" strokeWidth="3.8" />
+        <path d="M34 44 H62 L58 55 H38 Z" fill={d} />
+        <circle cx="42.5" cy="38" r="2.1" fill={ink} stroke="none" />
+        <circle cx="53.5" cy="38" r="2.1" fill={ink} stroke="none" />
+      </>}
+
+      {type === 'zulu' && <>
+        <circle cx="48" cy="42" r="14" fill="#70452e" />
+        <rect x="32" y="28" width="32" height="6" rx="2" fill="#d99a36" />
+        <path d="M48 28 L46 8 M53 28 L57 12" stroke="#f7f4ec" strokeWidth="4" />
+        <circle cx="43" cy="41" r="2.1" fill={ink} stroke="none" />
+        <circle cx="53" cy="41" r="2.1" fill={ink} stroke="none" />
+        <ellipse cx="74" cy="54" rx="11" ry="20" fill="#f5efe4" />
+        <ellipse cx="74" cy="54" rx="5" ry="11" fill="#3a261b" stroke="none" />
+      </>}
+
+      {type === 'hussar' && <>
+        <path d="M16 62 L24 10 L34 52 Z M80 62 L72 10 L62 52 Z" fill="#f7f9fc" />
+        <path d="M32 46 Q32 22 48 20 Q64 22 64 46 L58 54 H38 Z" fill="#9fb2c7" />
+        <path d="M48 20 V44 M32 34 H64" stroke="#ffd23f" strokeWidth="3" />
+        <circle cx="43" cy="39" r="2" fill={ink} stroke="none" />
+        <circle cx="53" cy="39" r="2" fill={ink} stroke="none" />
+      </>}
+
+      {type === 'templar' && <>
+        <path d="M31 54 V24 Q48 16 65 24 V54 Z" fill="#b8c9de" />
+        <rect x="35" y="33" width="26" height="5" fill={ink} />
+        <path d="M48 20 V52 M34 35.5 H62" stroke="#ffd23f" strokeWidth="3.5" />
+        <path d="M48 56 V74 M36 65 H60" stroke={c} strokeWidth="5.5" />
+      </>}
+
+      {type === 'rajput' && <>
+        <circle cx="48" cy="44" r="13.5" fill="#cf9363" />
+        <path d="M26 36 Q26 16 48 18 Q70 16 70 36 Q48 42 26 36 Z" fill={c} />
+        <circle cx="48" cy="28" r="5" fill="#ffd23f" />
+        <path d="M48 22 L53 8" stroke="#f7f4ec" strokeWidth="4" />
+        <path d="M39 48 Q44 45 48 48 Q52 45 57 48" fill="none" stroke="#241a15" strokeWidth="2.8" />
+        <circle cx="42.5" cy="42" r="2.1" fill={ink} stroke="none" />
+        <circle cx="53.5" cy="42" r="2.1" fill={ink} stroke="none" />
+      </>}
+
+      {type === 'cossack' && <>
+        <circle cx="48" cy="45" r="13.5" fill="#f0bd95" />
+        <rect x="30" y="14" width="36" height="23" rx="6" fill="#3a2e28" />
+        <path d="M35 16 H61 L58 21 H38 Z" fill={c} />
+        <path d="M37 49 Q43 44 48 48 Q53 44 59 49" fill="none" stroke="#3a281e" strokeWidth="3.4" />
+        <circle cx="43" cy="43" r="2.1" fill={ink} stroke="none" />
+        <circle cx="53" cy="43" r="2.1" fill={ink} stroke="none" />
+      </>}
+
+      {type === 'maori' && <>
+        <circle cx="48" cy="42" r="14.5" fill="#ad774e" />
+        <circle cx="48" cy="22" r="6" fill="#211a16" />
+        <path d="M44 18 L39 7 M52 18 L57 7" stroke="#f5f0e6" strokeWidth="3" />
+        <path d="M37 40 Q42 37 46 40 M50 40 Q54 37 59 40 M40 48 Q48 53 56 48" fill="none" stroke={ink} strokeWidth="2.2" />
+        <circle cx="42.5" cy="41" r="2.1" fill="#ffffff" stroke="none" />
+        <circle cx="53.5" cy="41" r="2.1" fill="#ffffff" stroke="none" />
+        <circle cx="42.5" cy="41" r="1.2" fill={ink} stroke="none" />
+        <circle cx="53.5" cy="41" r="1.2" fill={ink} stroke="none" />
+      </>}
+
+      {type === 'shaolin' && <>
+        <circle cx="48" cy="40" r="15" fill="#e6b685" />
+        <circle cx="43" cy="28" r="1.4" fill="#8c5634" stroke="none" />
+        <circle cx="48" cy="28" r="1.4" fill="#8c5634" stroke="none" />
+        <circle cx="53" cy="28" r="1.4" fill="#8c5634" stroke="none" />
+        <circle cx="42.5" cy="39" r="2.1" fill={ink} stroke="none" />
+        <circle cx="53.5" cy="39" r="2.1" fill={ink} stroke="none" />
+        <path d="M34 56 Q48 64 62 56" fill="none" stroke="#523018" strokeWidth="5" strokeDasharray="3 3" />
+        <path d="M77 74 V14" stroke="#85522c" strokeWidth="4.4" />
+      </>}
+
+      {type === 'landsknecht' && <>
+        <circle cx="48" cy="44" r="13.5" fill="#f0bd95" />
+        <ellipse cx="48" cy="28" rx="28" ry="10" fill={c} />
+        <path d="M22 25 Q12 8 36 16 M64 20 Q80 4 74 26" fill="none" stroke="#f7f4ec" strokeWidth="5" />
+        <circle cx="43" cy="43" r="2.1" fill={ink} stroke="none" />
+        <circle cx="53" cy="43" r="2.1" fill={ink} stroke="none" />
+        <path d="M78 72 V10" stroke="#dfe9f5" strokeWidth="4" />
+      </>}
+
+      {type === 'terracotta' && <>
+        <circle cx="48" cy="41" r="14.5" fill="#ba8d6e" />
+        <rect x="42" y="16" width="12" height="11" rx="3" fill="#9c7256" />
+        <path d="M35 30 H61" stroke="#7d5942" strokeWidth="3.5" />
+        <path d="M39 48 Q48 45 57 48" fill="none" stroke="#7d5942" strokeWidth="3" />
+        <circle cx="43" cy="40" r="2" fill="#4f3728" stroke="none" />
+        <circle cx="53" cy="40" r="2" fill="#4f3728" stroke="none" />
+      </>}
+
+      {type === 'phalanx' && <>
+        <circle cx="48" cy="44" r="13.5" fill="#f0bd95" />
+        <path d="M31 44 Q30 16 52 10 L58 26 L65 44 Z" fill="#c89a42" />
+        <path d="M34 38 L39 54 M62 38 L57 54" stroke="#8f6b24" strokeWidth="4" />
+        <circle cx="43" cy="42" r="2.1" fill={ink} stroke="none" />
+        <circle cx="53" cy="42" r="2.1" fill={ink} stroke="none" />
+        <path d="M76 74 V8" stroke="#7d5230" strokeWidth="3.8" />
+        <path d="M76 6 L72 16 H80 Z" fill="#dfe9f5" />
+      </>}
+
+      {type === 'dacian' && <>
+        <circle cx="48" cy="44" r="14" fill="#f0bd95" />
+        <path d="M32 36 Q34 12 56 14 L52 36 Z" fill="#c43232" />
+        <path d="M35 50 Q48 64 61 50" fill="#6e472a" />
+        <circle cx="43" cy="42" r="2.1" fill={ink} stroke="none" />
+        <circle cx="53" cy="42" r="2.1" fill={ink} stroke="none" />
+        <path d="M72 72 L78 24 Q70 10 56 16" fill="none" stroke="#dfe9f5" strokeWidth="4.4" />
+      </>}
+
+      {type === 'varangian' && <>
+        <circle cx="48" cy="44" r="13.5" fill="#f0bd95" />
+        <path d="M30 38 L48 12 L66 38 Z" fill="#e6c04d" />
+        <path d="M48 12 V42" stroke="#c89828" strokeWidth="4" />
+        <path d="M36 52 Q48 64 60 52" fill="#9a5422" />
+        <circle cx="43" cy="43" r="2.1" fill={ink} stroke="none" />
+        <circle cx="53" cy="43" r="2.1" fill={ink} stroke="none" />
+        <path d="M75 72 V18" stroke="#6b4426" strokeWidth="4" />
+        <path d="M75 18 Q88 14 86 34 Q78 28 75 28 Z" fill="#dfe9f5" />
+      </>}
+
+      {type === 'iberian' && <>
+        <circle cx="48" cy="44" r="14" fill="#d49e6b" />
+        <path d="M32 36 Q48 12 64 36 Z" fill="#c89a42" />
+        <path d="M48 12 Q64 8 72 24" fill="none" stroke="#b82828" strokeWidth="6" />
+        <circle cx="43" cy="43" r="2.1" fill={ink} stroke="none" />
+        <circle cx="53" cy="43" r="2.1" fill={ink} stroke="none" />
+        <path d="M74 68 Q82 40 70 20" fill="none" stroke="#dfe9f5" strokeWidth="4.6" />
+      </>}
+
+      {type === 'kushite' && <>
+        <circle cx="48" cy="44" r="14.5" fill="#6b432c" />
+        <rect x="33" y="29" width="30" height="6" rx="2" fill="#ffc938" />
+        <path d="M48 28 Q52 8 60 12 Q54 24 48 28 Z" fill="#f7f4ec" />
+        <circle cx="43" cy="43" r="2.1" fill={ink} stroke="none" />
+        <circle cx="53" cy="43" r="2.1" fill={ink} stroke="none" />
+        <path d="M22 14 Q8 42 22 72" fill="none" stroke="#7d5230" strokeWidth="4" />
+      </>}
+
+      {type === 'kalari' && <>
+        <circle cx="48" cy="44" r="14" fill="#b87e4c" />
+        <circle cx="48" cy="22" r="7" fill="#1f1916" />
+        <rect x="33" y="30" width="30" height="5" fill="#c82a2a" />
+        <circle cx="48" cy="39" r="2" fill="#e02828" stroke="none" />
+        <circle cx="43" cy="43" r="2" fill={ink} stroke="none" />
+        <circle cx="53" cy="43" r="2" fill={ink} stroke="none" />
+        <path d="M74 68 Q86 48 68 32 Q84 18 72 10" fill="none" stroke="#e4edf7" strokeWidth="2.8" />
+      </>}
+
+      {type === 'scythian' && <>
+        <circle cx="48" cy="45" r="13.5" fill="#f0bd95" />
+        <path d="M31 40 Q36 12 46 8 Q58 20 65 40 Z" fill="#267a7e" />
+        <rect x="32" y="34" width="32" height="5" fill="#ffc938" />
+        <circle cx="43" cy="44" r="2.1" fill={ink} stroke="none" />
+        <circle cx="53" cy="44" r="2.1" fill={ink} stroke="none" />
+        <path d="M74 72 V24" stroke="#6b4426" strokeWidth="3.8" />
+        <path d="M74 26 L86 22 L84 36 Z" fill="#c89a42" />
+      </>}
+
+      {type === 'assyrian' && <>
+        <circle cx="48" cy="43" r="14" fill="#d49e6b" />
+        <path d="M31 36 L48 8 L65 36 Z" fill="#c89a42" />
+        <rect x="35" y="50" width="26" height="16" rx="2" fill="#1f1b1a" />
+        <circle cx="43" cy="42" r="2.1" fill={ink} stroke="none" />
+        <circle cx="53" cy="42" r="2.1" fill={ink} stroke="none" />
+        <path d="M76 72 V28" stroke="#6b4426" strokeWidth="4" />
+        <circle cx="76" cy="24" r="8" fill="#c89a42" />
+      </>}
+
+      {type === 'cataphract' && <>
+        <path d="M29 48 L32 22 Q48 10 64 22 L67 48 Q48 64 29 48 Z" fill="#c89a42" />
+        <rect x="36" y="38" width="9" height="4" fill={ink} stroke="none" />
+        <rect x="51" y="38" width="9" height="4" fill={ink} stroke="none" />
+        <path d="M48 14 V6" stroke={c} strokeWidth="6" />
+        <path d="M77 74 V8" stroke="#7d5230" strokeWidth="4" />
+      </>}
+
+      {type === 'celtic' && <>
+        <circle cx="48" cy="44" r="14" fill="#f0bd95" />
+        <path d="M32 36 Q48 14 64 36 Z" fill="#c89a42" />
+        <path d="M33 28 Q16 14 22 6 M63 28 Q80 14 74 6" fill="none" stroke="#f7f4ec" strokeWidth="5" />
+        <path d="M37 49 Q48 46 59 49" fill="none" stroke="#c45a22" strokeWidth="4.5" />
+        <circle cx="43" cy="42" r="2.1" fill={ink} stroke="none" />
+        <circle cx="53" cy="42" r="2.1" fill={ink} stroke="none" />
+      </>}
+
+      {type === 'gurkha' && <>
+        <circle cx="48" cy="46" r="13.5" fill="#e6b685" />
+        <ellipse cx="48" cy="30" rx="26" ry="8" fill="#626b42" transform="rotate(-10 48 30)" />
+        <rect x="34" y="18" width="28" height="14" rx="4" fill="#626b42" />
+        <circle cx="43" cy="45" r="2.1" fill={ink} stroke="none" />
+        <circle cx="53" cy="45" r="2.1" fill={ink} stroke="none" />
+        <path d="M72 68 Q82 48 74 30" fill="none" stroke="#dfe9f5" strokeWidth="4.5" />
+      </>}
+
+      {type === 'carthaginian' && <>
+        <circle cx="48" cy="44" r="13.5" fill="#d49e6b" />
+        <path d="M31 38 Q48 14 65 38 Z" fill="#c89a42" />
+        <path d="M48 14 Q36 4 28 24" fill="none" stroke="#6e2b9e" strokeWidth="6" />
+        <circle cx="43" cy="43" r="2.1" fill={ink} stroke="none" />
+        <circle cx="53" cy="43" r="2.1" fill={ink} stroke="none" />
+        <path d="M72 70 Q84 44 74 22" fill="none" stroke="#dfe9f5" strokeWidth="4.5" />
+      </>}
+
+      {(type === 'caveman' || type === 'neanderthal' || type === 'boneArcher' || type === 'slinger'
+        || type === 'jungleHunter' || type === 'masai' || type === 'apache' || type === 'amazon'
+        || type === 'assassin' || type === 'ronin' || type === 'plagueDoctor' || type === 'pict'
+        || type === 'bear' || type === 'lion' || type === 'sabertooth' || type === 'direWolf'
+        || type === 'boomerang' || type === 'thief' || type === 'flamethrower' || type === 'medic'
+        || type === 'golem' || type === 'titan' || type === 'anubis' || type === 'wukong'
+        || type === 'thor' || type === 'garuda' || type === 'medusa' || type === 'oni'
+        || type === 'trebuchet' || type === 'hwacha' || type === 'organGun'
+        || type === 'bombard' || type === 'batteringRam' || type === 'greekFire'
+        || type === 'siegeTower' || type === 'nestOfBees' || type === 'mortar') && <>
+        <ellipse cx="48" cy="44" rx="16" ry="15" fill={type === 'bear' ? '#5c3c24' : type === 'lion' ? '#b88238' : type === 'sabertooth' ? '#a87842' : type === 'direWolf' ? '#626872' : '#d8a472'} />
+        <circle cx="43" cy="43" r="2.1" fill={type === 'bear' || type === 'lion' || type === 'sabertooth' || type === 'direWolf' ? '#ffd24d' : ink} stroke="none" />
+        <circle cx="53" cy="43" r="2.1" fill={type === 'bear' || type === 'lion' || type === 'sabertooth' || type === 'direWolf' ? '#ffd24d' : ink} stroke="none" />
+        {type === 'plagueDoctor' && <path d="M48 40 L74 52 L48 48 Z" fill="#f2ead8" />}
+        {type === 'ronin' && <path d="M16 32 L48 14 L80 32 Z" fill="#d4a955" />}
+        {type === 'assassin' && <path d="M28 40 L48 12 L68 40 Z" fill="#f2ead8" />}
+      </>}
+
+      {type === 'napoleonic' && <>
+        <circle cx="48" cy="46" r="12.5" fill="#f0bd95" />
+        <rect x="30" y="9" width="36" height="31" rx="10" fill="#1e1a18" />
+        <rect x="39" y="25" width="18" height="12" rx="3" fill="#ffd23f" />
+        <path d="M30 16 L24 38" stroke={c} strokeWidth="5" />
+        <circle cx="43" cy="45" r="2" fill={ink} stroke="none" />
+        <circle cx="53" cy="45" r="2" fill={ink} stroke="none" />
+      </>}
+
+      {type === 'grenadier' && <>
+        <circle cx="48" cy="46" r="12.5" fill="#f0bd95" />
+        <path d="M33 36 L38 14 L48 9 L58 14 L63 36 Z" fill="#ffd23f" />
+        <circle cx="48" cy="27" r="5" fill="#ff5a14" stroke="none" />
+        <circle cx="48" cy="26" r="2.6" fill="#ffe663" stroke="none" />
+        <circle cx="43" cy="45" r="2" fill={ink} stroke="none" />
+        <circle cx="53" cy="45" r="2" fill={ink} stroke="none" />
+        <circle cx="76" cy="52" r="9" fill="#1f232b" />
+        <circle cx="76" cy="40" r="5" fill="#ff741c" stroke="none" />
+      </>}
+
+      {type === 'usMarine' && <>
+        <circle cx="48" cy="43" r="14" fill="#f3c19d" />
+        <path d="M27 38 Q27 17 48 17 Q69 17 69 38 Z" fill="#556442" />
+        <path d="M29 29 Q48 25 67 29" fill="none" stroke="#303b25" strokeWidth="2.8" />
+        <circle cx="43" cy="43" r="2.1" fill={ink} stroke="none" />
+        <circle cx="53" cy="43" r="2.1" fill={ink} stroke="none" />
+        <rect x="38" y="56" width="20" height="5" fill={c} />
+      </>}
     </svg>
   </span>;
 }
 
+function LivePortrait({ type, team }: { type: UnitType; team: Team }) {
+  const [url, setUrl] = useState<string | null>(() => getCachedPortrait(type, team));
+  useEffect(() => {
+    const cached = getCachedPortrait(type, team);
+    setUrl(cached);
+    if (cached) return;
+    return requestPortrait(type, team, next => setUrl(next));
+  }, [type, team]);
+  if (url) {
+    return <img className="portrait portrait-3d" src={url} alt="" aria-hidden="true" draggable={false} />;
+  }
+  return <CustomPortrait type={type} team={team} />;
+}
+
 export function Portrait({ type, team }: { type: UnitType; team: Team }) {
   const i = (CLASSIC_UNITS as readonly string[]).indexOf(type);
-  if (i === -1) return <CustomPortrait type={type} team={team} />;
+  if (i === -1) return <LivePortrait type={type} team={team} />;
   return <span className={`portrait ${team}`} aria-hidden="true" style={{ backgroundPosition: `${i % 3 * 50}% ${Math.floor(i / 3) * 25}%` }} />;
 }
 

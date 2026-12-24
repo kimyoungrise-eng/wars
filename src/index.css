@@ -246,6 +246,12 @@ canvas:active { cursor: grabbing; }
 .portrait.red { background-image: url('./assets/red.webp'); }
 .portrait.portrait-svg { display: grid; place-items: center; background: none; }
 .portrait.portrait-svg svg { width: 92%; height: 92%; display: block; }
+.portrait.portrait-3d {
+  object-fit: contain;
+  object-position: center bottom;
+  background: none;
+  pointer-events: none;
+}
 .unit-option .portrait {
   position: absolute;
   bottom: 24%;
@@ -253,6 +259,7 @@ canvas:active { cursor: grabbing; }
   height: 70%;
   flex-shrink: 0;
 }
+.unit-option .portrait.portrait-3d { width: 96%; height: 74%; bottom: 24%; }
 .unit-option .portrait.portrait-svg { width: 80%; height: 62%; bottom: 29%; }
 .unit-caption {
   display: flex;

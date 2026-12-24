@@ -96,10 +96,28 @@ export function skinTone(type: UnitType, p: Palette): number {
     case 'dragon': return 0x8f1a1a;
     case 'cyborg': return 0x8c9eb5;
     case 'giant': return 0xc79878;
-    case 'pharaoh': return 0xc9915d;
-    case 'elf': case 'valkyrie': return 0xf2d3b3;
-    case 'wizard': case 'witch': case 'dwarf': case 'cowboy': case 'ww2British': case 'ww2German':
-    case 'king': case 'farmer': case 'general': case 'pirate': case 'paladin': case 'mongol': return 0xebb991;
+    case 'pharaoh': case 'rajput': case 'immortal': case 'janissary': case 'assyrian': case 'carthaginian': case 'iberian': case 'assassin': case 'apache': case 'boomerang': return 0xc9915d;
+    case 'kalari': case 'slinger': return 0xa87042;
+    case 'kushite': case 'zulu': case 'masai': case 'jungleHunter': return 0x6b432c;
+    case 'maori': return 0xa8754b;
+    case 'terracotta': return 0xb88b6d;
+    case 'shaolin': case 'gurkha': case 'ronin': return 0xe0b284;
+    case 'elf': case 'valkyrie': case 'amazon': return 0xf2d3b3;
+    case 'golem': return 0x7a7d78;
+    case 'titan': return 0x3b241c;
+    case 'anubis': return 0x1a1c22;
+    case 'wukong': return 0xd9a85c;
+    case 'garuda': return 0xf2c14e;
+    case 'medusa': return 0x5c9466;
+    case 'oni': return 0xb82428;
+    case 'wizard': case 'witch': case 'dwarf': case 'cowboy': case 'ww2British': case 'ww2German': case 'usMarine':
+    case 'king': case 'farmer': case 'general': case 'pirate': case 'paladin': case 'mongol':
+    case 'hussar': case 'templar': case 'cossack': case 'landsknecht': case 'napoleonic': case 'grenadier':
+    case 'phalanx': case 'dacian': case 'varangian': case 'scythian': case 'cataphract': case 'celtic':
+    case 'caveman': case 'neanderthal': case 'boneArcher': case 'pict': case 'plagueDoctor':
+    case 'thief': case 'flamethrower': case 'medic': case 'thor':
+    case 'trebuchet': case 'hwacha': case 'organGun': case 'bombard': case 'batteringRam': case 'greekFire':
+    case 'siegeTower': case 'nestOfBees': case 'mortar': return 0xebb991;
     default: return p.body;
   }
 }
@@ -467,11 +485,38 @@ export function helmet(f: Forge, type: UnitType, p: Palette) {
     }
     case 'catapult':
     case 'ballista':
-    case 'cannon': {
-      // Siege engineer kettle helm + leather cap
+    case 'cannon':
+    case 'trebuchet':
+    case 'organGun':
+    case 'batteringRam':
+    case 'siegeTower':
+    case 'mortar': {
+      // Siege engineer kettle helm + brass goggles!
       dome(f, iron, bronze, .33);
       f.rings([bronze, iron], [[.155, .265, .265], [.175, .268, .268], [.2, .185, .19]], 12);
       for (const s of sides) f.hoop(gold, [s * .065, .205, .185], .042, .011, [1, 1, 1], undefined, 8);
+      break;
+    }
+    case 'hwacha':
+    case 'nestOfBees': {
+      // East Asian wide bamboo & iron siege gunner hat!
+      f.rings([0xb88f46, 0x9c7432, 0x7d5822], [[.17, .34, .34], [.26, .2, .2], [.34, .06, .06]], 14);
+      f.rod(gold, [0, .33, 0], [0, .42, 0], .028, .01, 6);
+      f.rod(p.bright, [0, .4, 0], [0, .5, -.08], .032, .008, 5);
+      break;
+    }
+    case 'bombard': {
+      // Ottoman master artillery gunner turban helm!
+      f.rings([ivory, ivory, gold], [[.155, .22, .23], [.24, .26, .26], [.34, .18, .18]], 12);
+      f.box(p.cloth, [0, .28, .22], [.08, .08, .04]);
+      f.rod(gold, [0, .32, .2], [0, .46, .16], .028, .006, 5);
+      break;
+    }
+    case 'greekFire': {
+      // Imperial Byzantine bronze engineer cap with red fire plume!
+      dome(f, bronze, gold, .34);
+      f.rings([gold, bronze], [[.155, .21, .215], [.185, .205, .21]], 12);
+      f.rod(0xff5a14, [0, .32, -.02], [0, .48, -.16], .038, .008, 5);
       break;
     }
 
@@ -638,6 +683,509 @@ export function helmet(f: Forge, type: UnitType, p: Palette) {
     case 'dragon': {
       // Hidden under dragon mount; simple crimson horn crest
       dome(f, 0x8f1a1a, gold, .36);
+      break;
+    }
+
+    // --- 14 LEGENDARY MISSING HISTORICAL WARRIORS ---
+    case 'janissary': {
+      // Iconic towering Ottoman white Börk cap with brass spoon holder (kaşıklık) & hanging tail flap
+      f.rings([gold, ivory, 0xf5f0e6, ivory], [
+        [.165, .185, .195], [.225, .192, .202], [.44, .185, .195], [.52, .165, .17],
+      ], 12);
+      // Hanging back felt sleeve (yatırma)
+      f.plate(0xf0eadc, [[-.15, .5], [.15, .5], [.18, -.05], [-.18, -.05]], [0, 0, -.19], .045, [.28, 0, 0]);
+      // Front gilded plume socket & curved feather
+      f.box(gold, [0, .27, .2], [.048, .16, .035]);
+      f.oval(p.bright, [0, .44, .21], [.048, .17, .026], [-.14, 0, 0]);
+      beard(f, 0x241914, 0x3b2920, .14);
+      break;
+    }
+    case 'immortal': {
+      // Achaemenid Persian royal tiara cloth hood wrapping head & jaw with gold band
+      f.rings([p.cloth, p.dark, p.cloth], [
+        [-.02, .17, .178], [.08, .176, .186], [.22, .182, .19], [.35, .165, .175], [.42, .07, .09, 0, -.06],
+      ], 12);
+      f.rings(gold, [[.19, .188, .196], [.225, .188, .196]], 12);
+      f.gem(gold, [0, .21, .2], [.035, .04, .018]);
+      break;
+    }
+    case 'zulu': {
+      // Traditional Zulu Impi leopard-fur headband (isicoco) + tall upright crane feather plume
+      f.oval(0x1f1816, [0, .19, -.02], [.162, .145, .165], undefined, 10);
+      f.rings([0xd69a3c, 0x261a14, 0xd69a3c], [[.17, .178, .186], [.205, .182, .19], [.235, .178, .186]], 12);
+      for (const s of sides) {
+        f.rod(fur, [s * .16, .18, -.01], [s * .23, .02, -.05], .042, .015, 6);
+      }
+      f.oval(ivory, [0, .42, .06], [.045, .21, .02], [-.18, 0, 0]);
+      f.oval(p.bright, [.06, .39, .05], [.036, .16, .018], [-.18, 0, -.2]);
+      break;
+    }
+    case 'hussar': {
+      // Polish Winged Hussar lobster-tail iron zischägge helmet with nasal bar & gold cross trim
+      dome(f, steel, gold, .365);
+      guards(f, steel, gold, true);
+      f.box(iron, [0, .06, -.155], [.29, .24, .12], [.22, 0, 0]);
+      f.box(gold, [0, .17, .19], [.23, .026, .09], [.2, 0, 0]);
+      f.rod(gold, [0, .35, 0], [0, .44, -.04], .038, .015, 6);
+      f.oval(p.bright, [0, .49, -.1], [.048, .16, .025], [-.55, 0, 0]);
+      for (const s of sides) f.oval(0x4a3525, [s * .058, .044, .154], [.068, .028, .028], [0, 0, -.25 * s]);
+      break;
+    }
+    case 'templar': {
+      // Iconic Crusader flat-top bucket greathelm with bold brass cross faceplate
+      f.rings([gold, steel, iron, steel, gold], [
+        [-.02, .195, .208], [.14, .202, .216], [.31, .2, .21], [.355, .195, .205], [.365, .04, .05],
+      ], 12);
+      // Flat top crown rim
+      f.rod(gold, [0, .34, 0], [0, .372, 0], .2, .195, 12);
+      // Dark eye slit & ornate gold Crusader cross
+      f.box(ink, [0, .16, .212], [.28, .038, .024]);
+      f.box(gold, [0, .16, .222], [.042, .29, .022]);
+      f.box(gold, [0, .16, .22], [.28, .024, .022]);
+      for (const s of sides) {
+        for (let k = 0; k < 3; k++) f.gem(ink, [s * (.055 + k * .036), .06, .212], [.014, .014, .014]);
+      }
+      break;
+    }
+    case 'rajput': {
+      // Jeweled Indian Rajput royal Pagri turban with golden Sarpech brooch & tall Kalgi feather
+      f.rings([p.dark, p.cloth, p.bright, p.cloth, gold], [
+        [.165, .215, .225], [.215, .248, .258], [.275, .242, .252], [.33, .205, .215], [.355, .11, .12],
+      ], 14);
+      f.gem(gold, [0, .245, .255], [.05, .062, .026]);
+      f.gem(0xff2b44, [0, .245, .275], [.025, .034, .016]);
+      f.oval(ivory, [0, .42, .18], [.048, .18, .024], [-.22, 0, 0]);
+      for (const s of sides) f.oval(0x211916, [s * .058, .044, .156], [.074, .03, .028], [0, 0, -.32 * s]);
+      break;
+    }
+    case 'cossack': {
+      // Tall cylindrical fur Cossack Papakha hat with bright cloth crown + curled steppe mustache
+      f.rings([0x2d2420, 0x3b302a, 0x2d2420], [
+        [.165, .205, .215], [.28, .218, .224], [.395, .21, .218],
+      ], 12);
+      f.rod(p.cloth, [0, .37, 0], [0, .43, 0], .18, .14, 12);
+      f.box(gold, [0, .432, 0], [.18, .016, .032]);
+      f.box(gold, [0, .432, 0], [.032, .016, .18]);
+      // Side hair lock (oseledets) & thick mustache
+      f.rod(0x291f1a, [.06, .18, .13], [.16, .08, .09], .028, .008, 5);
+      for (const s of sides) f.oval(0x3a2a20, [s * .065, .035, .152], [.082, .03, .028], [0, 0, -.36 * s]);
+      break;
+    }
+    case 'maori': {
+      // Sculpted warrior topknot (tikitiki), traditional dark facial moko markings & huia feathers
+      f.oval(0x1f1916, [0, .21, -.02], [.162, .145, .165], undefined, 10);
+      f.oval(0x1f1916, [0, .35, -.05], [.085, .095, .085], undefined, 8);
+      for (const s of sides) {
+        f.box(ink, [s * .072, .085, .148], [.05, .014, .016], [0, 0, s * .25]);
+        f.box(ink, [s * .085, .04, .145], [.055, .014, .016], [0, 0, s * -.2]);
+      }
+      f.oval(ivory, [-.07, .43, -.04], [.034, .18, .016], [-.2, 0, .26]);
+      f.oval(ink, [.07, .41, -.04], [.034, .16, .016], [-.2, 0, -.26]);
+      break;
+    }
+    case 'shaolin': {
+      // Iconic clean-shaven Shaolin monk head with six golden incense dots & calm determined brows
+      f.oval(0xe0b284, [0, .18, -.015], [.154, .165, .162], undefined, 10);
+      for (const x of [-.045, 0, .045]) {
+        f.gem(0x8c5634, [x, .245, .135], [.012, .012, .01]);
+        f.gem(0x8c5634, [x, .275, .118], [.012, .012, .01]);
+      }
+      for (const s of sides) f.box(ink, [s * .058, .178, .148], [.058, .016, .012], [0, 0, s * -.22]);
+      break;
+    }
+    case 'landsknecht': {
+      // Extravagant wide-slashed Renaissance German beret (Barett) bursting with huge sweeping ostrich plumes!
+      f.rings([p.dark, p.cloth, gold], [
+        [.165, .19, .2], [.225, .36, .34, 0, -.02], [.275, .32, .3, 0, -.03],
+      ], 12);
+      for (let i = 0; i < 4; i++) {
+        const a = -0.7 + i * 0.48;
+        f.oval(i % 2 ? ivory : p.bright, [Math.sin(a) * .28, .33 + Math.cos(a) * .12, -.06 - i * .03], [.075, .24, .03], [-.35, 0, -a * .9]);
+      }
+      beard(f, 0x7d4c2a, 0xa8693a, .12);
+      break;
+    }
+    case 'terracotta': {
+      // Qin Dynasty clay-sculpted warrior topknot bun, hair ribbons & stone-carved brow
+      const clay = 0xb88b6d;
+      const clayDark = 0x8f674d;
+      f.oval(clay, [0, .17, -.02], [.162, .165, .165], undefined, 10);
+      f.rings([clayDark, clay], [[.28, .065, .065], [.38, .078, .078]], 8);
+      f.box(clayDark, [0, .25, .12], [.24, .032, .04]);
+      for (const s of sides) f.oval(clayDark, [s * .05, .045, .15], [.058, .024, .024], [0, 0, -.25 * s]);
+      break;
+    }
+    case 'napoleonic': {
+      // Towering Imperial French Old Guard bearskin cap with golden front plate, cords & red/team plume
+      f.rings([0x1b1817, 0x241f1d, 0x181514], [
+        [.16, .205, .212], [.34, .218, .225], [.54, .205, .212], [.58, .14, .145],
+      ], 12);
+      f.box(gold, [0, .28, .212], [.16, .16, .032]);
+      f.oval(p.bright, [-.18, .44, .12], [.045, .21, .03], [-.1, 0, .12]);
+      f.path(ivory, [[-.19, .24, .13], [0, .21, .23], [.19, .24, .13]], .018);
+      for (const s of sides) f.oval(0x3a2a20, [s * .058, .044, .156], [.068, .028, .028], [0, 0, -.28 * s]);
+      break;
+    }
+    case 'grenadier': {
+      // Early black-powder brass mitre cap with flaming grenade emblem & soot-smudged mustache
+      f.rings([p.dark, p.cloth, gold], [
+        [.165, .19, .2], [.28, .175, .185], [.48, .10, .12],
+      ], 10);
+      f.plate(gold, [[-.16, .17], [.16, .17], [.11, .46], [0, .54], [-.11, .46]], [0, 0, .16], .032);
+      f.gem(0xff5a12, [0, .33, .19], [.045, .062, .024]);
+      f.gem(0xffe052, [0, .39, .195], [.028, .04, .018]);
+      for (const s of sides) f.oval(0x302624, [s * .058, .044, .156], [.068, .028, .028], [0, 0, -.28 * s]);
+      break;
+    }
+    case 'usMarine': {
+      // Iconic WWII American M1 steel helmet with camo netting & chinstrap
+      const olive = 0x556442;
+      const oliveDark = 0x3b472d;
+      f.rings([oliveDark, olive, olive], [
+        [.152, .205, .222, -.02, -.018], [.192, .202, .218, -.02, -.012],
+        [.285, .176, .192], [.348, .105, .112], [.365, .032, .038],
+      ], 12);
+      f.box(oliveDark, [0, .178, .188], [.24, .028, .072], [.18, 0, 0]);
+      f.rings(0x2d3622, [[.195, .208, .224], [.23, .204, .22]], 12);
+      for (const s of sides) f.rod(leather, [s * .145, .165, .02], [s * .085, .01, .125], .012);
+      break;
+    }
+    case 'phalanx': {
+      // Macedonian Phrygian bronze helmet with forward-curling crest & cheekguards
+      f.rings([bronze, bronze, gold], [
+        [.155, .195, .212, -.02], [.25, .18, .195], [.36, .115, .135, .05], [.43, .062, .08, .09],
+      ], 10);
+      f.box(bronze, [0, .17, .19], [.26, .032, .06], [.22, 0, 0]);
+      for (const s of sides) f.plate(bronze, [[s * .145, .15], [s * .19, .02], [s * .12, -.02], [s * .11, .12]], [0, 0, .06], .022);
+      f.gem(p.cloth, [0, .43, .1], [.04, .05, .09]);
+      break;
+    }
+    case 'dacian': {
+      // Iconic Dacian curved crimson pileus felt cap & rugged beard
+      f.rings([0x8f2222, 0xb82e2e, 0xd43b3b], [
+        [.155, .192, .205], [.245, .165, .18], [.345, .105, .125, .06], [.41, .048, .06, .12],
+      ], 10);
+      f.oval(0x6e472a, [0, -.01, .08], [.145, .078, .115]);
+      for (const s of sides) f.oval(0x6e472a, [s * .055, .045, .15], [.062, .028, .028], [0, 0, -.25 * s]);
+      break;
+    }
+    case 'varangian': {
+      // Gilded Byzantine Spangenhelm with mail aventail & imperial purple plume
+      f.rings([gold, silver, gold, silver], [
+        [.16, .2, .215], [.245, .188, .198], [.345, .125, .135], [.44, .036, .04],
+      ], 10);
+      f.box(gold, [0, .105, .195], [.044, .16, .028]);
+      f.rings(0x525d6d, [[.06, .195, .2], [.16, .195, .205]], 10);
+      f.rod(0x6e2b9e, [0, .42, -.02], [0, .5, -.14], .042, .024, 6);
+      f.oval(0x9a5422, [0, -.015, .075], [.14, .085, .11]);
+      break;
+    }
+    case 'iberian': {
+      // Celtiberian bronze ridge helmet with sweeping horsehair crest
+      f.rings([bronze, 0xa87638, bronze], [
+        [.155, .19, .205], [.275, .178, .19], [.35, .105, .12],
+      ], 10);
+      f.plate(0xb82828, [[0, .34], [0, .47], [-.02, .45], [-.02, .30]], [0, 0, -.04], .038);
+      for (const s of sides) f.rod(0xb82828, [s * .015, .44, -.02], [s * .015, .36, -.22], .032, .018, 5);
+      break;
+    }
+    case 'kushite': {
+      // Nubian golden brow circlet with tall white ostrich plume & bead braids
+      f.oval(0x231a16, [0, .195, -.02], [.172, .148, .175], undefined, 10);
+      f.rings(gold, [[.17, .185, .195], [.215, .182, .192]], 12);
+      f.gem(0x25a8c4, [0, .195, .188], [.032, .042, .018]);
+      f.rod(ivory, [0, .23, .16], [0, .48, .08], .028, .012, 5);
+      f.oval(ivory, [0, .45, .09], [.048, .1, .022], [.25, 0, 0]);
+      break;
+    }
+    case 'kalari': {
+      // Kalaripayattu hair topknot, red cloth headband & crimson forehead tilak
+      f.oval(0x1f1916, [0, .195, -.018], [.165, .145, .168], undefined, 10);
+      f.oval(0x1f1916, [0, .34, -.05], [.08, .09, .08], undefined, 8);
+      f.rings(0xc82a2a, [[.16, .176, .188], [.21, .174, .185]], 12);
+      f.gem(0xe02828, [0, .125, .168], [.018, .026, .014]);
+      break;
+    }
+    case 'scythian': {
+      // Pointed felt Scythian bashlyk cap with patterned trim & gold brow band
+      f.rings([gold, 0x267a7e, 0x1e6064, 0xc93838], [
+        [.16, .192, .205], [.26, .175, .188], [.37, .105, .12, -.02], [.48, .038, .05, -.06],
+      ], 10);
+      for (const s of sides) f.plate(0x267a7e, [[s * .14, .17], [s * .2, .02], [s * .12, -.02], [s * .1, .14]], [0, 0, -.02], .024);
+      break;
+    }
+    case 'assyrian': {
+      // Conical pointed bronze Assyrian helmet + royal squared curled beard
+      f.rings([bronze, 0x8a6d38, bronze, gold], [
+        [.155, .192, .208], [.265, .172, .185], [.40, .105, .115], [.52, .026, .03],
+      ], 10);
+      f.box(0x1f1b1a, [0, -.045, .125], [.2, .16, .115]);
+      for (const s of sides) f.rod(0x1f1b1a, [s * .07, .02, .155], [s * .07, -.11, .145], .028, .026, 6);
+      break;
+    }
+    case 'cataphract': {
+      // Parthian bronze-and-iron scale mask helmet with tall crest
+      f.rings([bronze, silver, bronze, gold], [
+        [.145, .195, .212], [.25, .188, .198], [.375, .125, .135], [.455, .042, .048],
+      ], 10);
+      // Full bronze face mask guard
+      f.plate(bronze, [[-.15, .16], [.15, .16], [.12, -.05], [0, -.09], [-.12, -.05]], [0, 0, .168], .028);
+      for (const s of sides) f.box(ink, [s * .06, .085, .192], [.058, .024, .018]);
+      f.box(p.cloth, [0, .44, -.04], [.052, .085, .18]);
+      break;
+    }
+    case 'celtic': {
+      // Iconic horned bronze Montefortino helmet + wild copper moustache + blue woad paint!
+      f.rings([bronze, 0xa87c3e, bronze], [
+        [.155, .192, .208], [.275, .175, .188], [.345, .085, .092],
+      ], 10);
+      for (const s of sides) {
+        f.rod(ivory, [s * .14, .25, .02], [s * .28, .38, .04], .042, .016, 6);
+        f.oval(0xc45a22, [s * .06, .038, .158], [.076, .032, .03], [0, 0, -.32 * s]);
+        f.box(0x2864d4, [s * .085, .088, .152], [.052, .024, .014]);
+      }
+      break;
+    }
+    case 'gurkha': {
+      // Tilted olive slouch hat with turned-up brim & gold crossed-kukri badge
+      const khaki = 0x626b42;
+      const band = 0x3b4228;
+      f.rings([khaki, band, khaki], [
+        [.175, .21, .215], [.225, .18, .185], [.32, .148, .155],
+      ], 12);
+      f.oval(khaki, [0, .178, 0], [.31, .022, .29], [0, 0, -.14], 14);
+      f.gem(gold, [.14, .245, .12], [.032, .026, .016]);
+      break;
+    }
+    case 'carthaginian': {
+      // Imperial white/purple Carthaginian Thracian crested helm
+      f.rings([gold, bronze, gold], [
+        [.155, .195, .21], [.26, .18, .192], [.355, .112, .125],
+      ], 10);
+      f.plate(0x6e2b9e, [[0, .35], [0, .50], [-.06, .48], [-.1, .34]], [0, 0, -.02], .042);
+      for (const s of sides) f.plate(bronze, [[s * .14, .14], [s * .18, .01], [s * .11, -.02], [s * .1, .12]], [0, 0, .06], .02);
+      break;
+    }
+    case 'caveman': {
+      // Wild messy Stone Age dark hair + heavy brow ridge + rugged beard!
+      f.oval(0x3a2418, [0, .21, -.03], [.22, .185, .225], undefined, 9);
+      for (let i = -2; i <= 2; i++) f.oval(0x4a2e1e, [i * .08, .3, -.06 + Math.abs(i) * .03], [.085, .11, .11], [0, 0, i * .22], 6);
+      f.box(skin, [0, .145, .16], [.22, .052, .06]);
+      f.oval(0x3a2418, [0, -.02, .08], [.17, .115, .13]);
+      break;
+    }
+    case 'neanderthal': {
+      // Shaggy prehistoric fur headband + mammoth tooth + heavy rugged beard
+      f.oval(0x4d3526, [0, .22, -.02], [.21, .17, .215], undefined, 9);
+      f.rings(0x7a5436, [[.16, .205, .215], [.22, .205, .215]], 10);
+      f.rod(ivory, [.1, .21, .18], [.14, .29, .18], .026, .006, 5);
+      f.oval(0x4d3526, [0, -.03, .085], [.18, .12, .135]);
+      break;
+    }
+    case 'boneArcher': {
+      // Paleolithic skull/antler bone headdress & dark painted cheek stripes
+      f.oval(0x2d201a, [0, .2, -.02], [.18, .15, .185], undefined, 9);
+      f.rings(leather, [[.16, .188, .198], [.2, .188, .198]], 10);
+      for (const s of sides) {
+        f.rod(ivory, [s * .14, .22, .04], [s * .32, .44, -.04], .03, .01, 5);
+        f.rod(ivory, [s * .22, .32, .01], [s * .24, .46, .06], .018, .006, 4);
+        f.box(0xd93838, [s * .09, .08, .15], [.05, .022, .014]);
+      }
+      break;
+    }
+    case 'slinger': {
+      // Agile tribal ochre cloth headband with trailing tails
+      f.oval(0x231a16, [0, .2, -.02], [.172, .145, .176], undefined, 9);
+      f.rings(p.cloth, [[.155, .182, .192], [.21, .18, .19]], 10);
+      f.rod(p.cloth, [.04, .18, -.18], [.14, .06, -.34], .026, .016, 5);
+      break;
+    }
+    case 'jungleHunter': {
+      // Vivid multi-colored jungle feather crown & white tribal face paint
+      f.oval(0x1f1916, [0, .19, -.02], [.172, .145, .176], undefined, 9);
+      f.rings(0xc89a42, [[.155, .182, .19], [.195, .18, .188]], 10);
+      for (let i = -3; i <= 3; i++) {
+        const a = i * 0.28;
+        const col = i % 2 === 0 ? 0xe03232 : i === -1 || i === 1 ? 0xffcf38 : 0x25a8c4;
+        f.rod(col, [Math.sin(a) * .12, .22, -.06], [Math.sin(a) * .28, .48 - Math.abs(i) * .03, -.14], .026, .01, 5);
+      }
+      for (const s of sides) f.box(ivory, [s * .085, .085, .15], [.048, .018, .014]);
+      break;
+    }
+    case 'masai': {
+      // Iconic Maasai ochre-braided hair crest & bead headband
+      f.oval(0x261a14, [0, .2, -.02], [.172, .148, .176], undefined, 9);
+      f.rings(0xc82424, [[.155, .18, .19], [.2, .18, .188]], 12);
+      for (let i = -1; i <= 1; i++) f.rod(0x9e3a20, [i * .06, .24, -.04], [i * .07, .12, -.24], .038, .022, 5);
+      f.gem(ivory, [0, .18, .188], [.032, .032, .014]);
+      break;
+    }
+    case 'apache': {
+      // Woven headband with two bold upright eagle feathers!
+      f.oval(0x1f1916, [0, .195, -.02], [.178, .15, .182], undefined, 9);
+      f.rings(0x2eb8b8, [[.155, .185, .195], [.2, .182, .192]], 10);
+      f.rod(0x1f1916, [.08, .22, -.12], [.14, .46, -.22], .028, .012, 5);
+      f.oval(ivory, [.13, .42, -.2], [.042, .09, .018], [.2, 0, -.2]);
+      f.rod(0x1f1916, [-.08, .22, -.12], [-.14, .43, -.22], .026, .012, 5);
+      f.oval(0xd93838, [-.12, .4, -.2], [.036, .078, .018], [.2, 0, .2]);
+      break;
+    }
+    case 'amazon': {
+      // Bronze warrior circlet, swept hair & crimson feather crest
+      f.oval(0x6e3a1e, [0, .2, -.03], [.182, .158, .185], undefined, 9);
+      f.rings(gold, [[.155, .184, .194], [.205, .182, .192]], 12);
+      f.rod(0xb82828, [0, .26, -.08], [0, .48, -.2], .038, .014, 5);
+      f.oval(0x6e3a1e, [0, .12, -.2], [.08, .18, .08], undefined, 7);
+      break;
+    }
+    case 'assassin': {
+      // Iconic peaked ivory hood with subtle shadow brow & crimson trim!
+      f.rings([ivory, ivory, ivory], [
+        [.14, .21, .225], [.26, .195, .21], [.41, .09, .14, .06],
+      ], 10);
+      f.plate(ivory, [[0, .42], [-.14, .22], [0, .18], [.14, .22]], [0, 0, .17], .03);
+      f.box(0xb82424, [0, .155, .18], [.24, .026, .024]);
+      f.box(ivory, [0, -.02, .135], [.22, .11, .09]);
+      break;
+    }
+    case 'ronin': {
+      // Giant wide woven bamboo kasa straw hat shading the eyes!
+      f.oval(0x1f1916, [0, .2, -.02], [.17, .145, .175], undefined, 9);
+      f.rings([0xd4a955, 0xc29542, 0xb08232], [
+        [.18, .44, .44], [.26, .28, .28], [.34, .08, .08], [.37, .02, .02],
+      ], 16);
+      f.rod(leather, [0, .18, .02], [0, -.06, .12], .014, .012, 4);
+      break;
+    }
+    case 'plagueDoctor': {
+      // Unmistakable white curved beaked plague mask + wide black brim hat + glowing goggles!
+      f.oval(0x1a1c24, [0, .14, -.01], [.182, .19, .188], undefined, 10);
+      // Iconic white beak curving forward & slightly down
+      f.rod(ivory, [0, .09, .14], [0, -.04, .46], .098, .016, 8);
+      for (const s of sides) f.gem(gold, [s * .072, .105, .168], [.045, .045, .028]);
+      // Wide-brimmed black leather hat
+      f.oval(0x14161d, [0, .21, 0], [.36, .024, .36], undefined, 14);
+      f.rings([0x14161d, 0x262934], [[.21, .19, .19], [.38, .16, .16]], 12);
+      break;
+    }
+    case 'pict': {
+      // Wild spiky lime-washed hair & blue swirling woad stripes!
+      for (let i = -3; i <= 3; i++) {
+        f.rod(0xd8e0e8, [i * .045, .21, -.02], [i * .085, .44 - Math.abs(i) * .025, -.05 + (i % 2) * .04], .042, .008, 5);
+      }
+      for (const s of sides) f.box(0x2864d4, [s * .085, .085, .152], [.055, .026, .014], [0, 0, s * .25]);
+      break;
+    }
+    case 'boomerang': {
+      // Outback ochre-painted tribal headband + trailing feather
+      f.oval(0x241812, [0, .2, -.02], [.176, .148, .18], undefined, 9);
+      f.rings(0xc85a24, [[.155, .185, .195], [.2, .182, .19]], 10);
+      f.rod(ivory, [.1, .21, -.08], [.22, .44, -.16], .026, .01, 5);
+      for (const s of sides) f.box(ivory, [s * .085, .08, .15], [.052, .018, .012]);
+      break;
+    }
+    case 'thief': {
+      // Dark hooded rogue cowl + lower face bandana scarf!
+      f.rings([0x24262e, 0x1c1e26, 0x14161d], [[.14, .21, .225], [.26, .192, .205], [.36, .09, .12, .04]], 10);
+      f.box(0x2e313b, [0, -.01, .125], [.24, .12, .11]);
+      f.box(leather, [0, .14, .17], [.24, .03, .02]);
+      break;
+    }
+    case 'flamethrower': {
+      // Heavy steel M1/fire helmet + black rubber gas mask + glowing brass welding goggles!
+      f.rings([0x3d443c, 0x4f574b, 0x4f574b], [[.16, .225, .24], [.26, .21, .22], [.34, .11, .11]], 12);
+      f.oval(0x1f2224, [0, .02, .13], [.16, .12, .11], undefined, 9);
+      f.rod(0x2b2e30, [0, -.02, .2], [0, -.08, .32], .072, .088, 8);
+      for (const s of sides) f.gem(0xff8c2b, [s * .078, .115, .178], [.048, .048, .03]);
+      break;
+    }
+    case 'medic': {
+      // Crisp white painted steel medical helmet with iconic red cross circle!
+      f.rings([ivory, ivory, ivory], [[.16, .222, .238], [.26, .208, .22], [.34, .12, .12]], 12);
+      f.oval(ivory, [0, .23, .21], [.09, .09, .022], undefined, 12);
+      f.box(0xd92626, [0, .23, .228], [.12, .036, .016]);
+      f.box(0xd92626, [0, .23, .228], [.036, .12, .016]);
+      break;
+    }
+    case 'golem': {
+      // Blocky mossy granite boulder head with blazing amber rune brow!
+      f.box(0x767a72, [0, .14, .01], [.36, .34, .34]);
+      f.box(0x526e44, [0, .32, -.02], [.34, .06, .3]);
+      f.box(0xffc938, [0, .21, .185], [.18, .038, .018]);
+      f.box(0xffaa22, [0, .14, .185], [.036, .12, .018]);
+      break;
+    }
+    case 'titan': {
+      // Colossal obsidian horned crown wreathed in blazing solar lava fire!
+      f.rings([0x281c1a, 0x3b2622, 0xff5a14], [[.14, .21, .22], [.28, .22, .23], [.44, .12, .12]], 10);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        f.rod(gold, [Math.cos(a) * .18, .28, Math.sin(a) * .18], [Math.cos(a) * .3, .58, Math.sin(a) * .3], .042, .008, 5);
+        f.gem(0xffcf38, [Math.cos(a) * .26, .48, Math.sin(a) * .26], [.045, .08, .045]);
+      }
+      break;
+    }
+    case 'anubis': {
+      // Iconic towering Egyptian black jackal ears, pointed snout & gilded nemes headdress!
+      f.oval(0x181a20, [0, .16, .02], [.185, .17, .2], undefined, 10);
+      f.box(0x181a20, [0, .06, .24], [.14, .12, .3]);
+      f.gem(gold, [0, .08, .38], [.05, .04, .04]);
+      for (const s of sides) {
+        // Tall razor-pointed jackal ears
+        f.rod(0x181a20, [s * .1, .28, -.02], [s * .14, .72, -.06], .062, .01, 5);
+        f.rod(gold, [s * .1, .3, .02], [s * .135, .64, -.02], .028, .006, 4);
+        // Gilded nemes cheek flaps
+        f.box(gold, [s * .21, .08, .02], [.08, .32, .22]);
+        f.box(0x2856a8, [s * .22, .14, .02], [.085, .06, .225]);
+      }
+      break;
+    }
+    case 'wukong': {
+      // Monkey King golden magic fillet headband + twin soaring red pheasant tail plumes!
+      f.oval(0x8c5624, [0, .2, -.02], [.19, .16, .19], undefined, 9);
+      f.hoop(gold, [0, .2, .02], .195, .028, undefined, [0, 0, 0], 14);
+      f.gem(gold, [0, .21, .2], [.052, .042, .03]);
+      for (const s of sides) {
+        f.path(0xe02828, [[s * .06, .24, .04], [s * .28, .58, -.16], [s * .48, .82, -.52], [s * .52, .68, -.88]], .024);
+      }
+      break;
+    }
+    case 'thor': {
+      // Mighty Norse winged silver helm + booming red beard!
+      f.rings([silver, iron, silver], [[.155, .21, .22], [.28, .195, .205], [.36, .1, .1]], 10);
+      f.oval(0xb84a20, [0, -.05, .09], [.18, .14, .14], undefined, 8);
+      for (const s of sides) {
+        f.plate(ivory, [[s * .2, .18], [s * .42, .42], [s * .38, .28], [s * .22, .12]], [0, 0, 0], .024);
+      }
+      break;
+    }
+    case 'garuda': {
+      // Radiant golden Hindu eagle crown + sharp golden beak mask!
+      f.rings([gold, 0xffd24d, gold], [[.16, .2, .21], [.28, .18, .19], [.48, .06, .06]], 10);
+      f.rod(0xffa826, [0, .09, .14], [0, -.02, .4], .088, .01, 6);
+      f.gem(0xe02828, [0, .28, .195], [.045, .055, .024]);
+      break;
+    }
+    case 'medusa': {
+      // Emerald Gorgon crown of writhing green cobra snakes!
+      f.oval(0x285432, [0, .18, -.01], [.185, .155, .19], undefined, 9);
+      f.hoop(gold, [0, .16, 0], .19, .026, undefined, [0, 0, 0], 14);
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const cx = Math.cos(a), cz = Math.sin(a);
+        f.rod(0x2eb84a, [cx * .14, .22, cz * .14], [cx * .28, .38 + (i % 2) * .08, cz * .28], .034, .014, 5);
+        f.gem(0x9eff38, [cx * .29, .39 + (i % 2) * .08, cz * .29], [.028, .02, .035]);
+      }
+      break;
+    }
+    case 'oni': {
+      // Towering crimson Japanese ogre with wild white mane & ivory horns!
+      f.oval(ivory, [0, .22, -.04], [.23, .19, .24], undefined, 9);
+      for (const s of sides) {
+        f.rod(gold, [s * .11, .24, .08], [s * .18, .54, .16], .048, .008, 6);
+        f.rod(ivory, [s * .09, -.02, .16], [s * .09, .07, .17], .024, .004, 4);
+      }
+      f.box(0x2a1414, [0, .14, .165], [.24, .042, .05]);
       break;
     }
   }

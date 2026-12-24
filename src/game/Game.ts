@@ -79,6 +79,10 @@ function gearForProjectile(shot: Projectile): Gear {
     case 'boulder': return 'catapultArm';
     case 'harpoon': return 'ballistaBow';
     case 'cannonball': return 'cannonBarrel';
+    case 'grenade': return 'handGrenade';
+    case 'stone': return 'slingStone';
+    case 'boomerang': return 'boomerangBlade';
+    case 'flame': return 'flamethrowerGun';
     default: return 'arming';
   }
 }
@@ -662,8 +666,11 @@ export class Game implements World {
     else if (action === 'block') this.uiBlock = active;
   }
 
-  sound(kind: SoundKind) { this.audio.play(kind); }
+  sound(kind: SoundKind, gain = 1, pan = 0) { this.audio.play(kind, gain, pan); }
   effect(kind: Burst, point: THREE.Vector3, dir?: THREE.Vector3, scale?: number) { this.effects.emit(kind, point, dir, scale); }
+  muzzleFlash(origin: THREE.Vector3, dir: THREE.Vector3, caliber: 'pistol' | 'rifle' | 'smg' | 'musket' | 'cannon' = 'rifle') {
+    this.effects.muzzleFlash(origin, dir, caliber);
+  }
   spill(point: THREE.Vector3, size: number, tone: BloodTone = 'red') { this.effects.spot(point, size, true, tone); }
   streak(point: THREE.Vector3, dir: THREE.Vector3, size: number, tone: BloodTone = 'red') { this.effects.streak(point, dir, size, tone); }
   ring(point: THREE.Vector3, colorHex?: number, maxScale?: number, duration?: number) { this.effects.ring(point, colorHex, maxScale, duration); }
@@ -684,6 +691,12 @@ export class Game implements World {
     this.scene.attach(object);
     if (flesh) this.counter.severed++;
     this.pieces.push(new Debris(object, dir, flesh, power));
+    if (this.pieces.length > 132) this.pieces.shift()!.object.removeFromParent();
+  }
+
+  toppleMount(object: THREE.Object3D, side: number, restY: number, duration = 0.85, slideDist = 0.28) {
+    this.scene.attach(object);
+    this.pieces.push(Debris.topple(object, side, restY, duration, slideDist));
     if (this.pieces.length > 132) this.pieces.shift()!.object.removeFromParent();
   }
 
@@ -708,12 +721,16 @@ export class Game implements World {
     this.launch(kind, shooter.team, origin, target, damage, penetration, shooter.controlled, splash, shooter.controlled);
   }
 
-  private explode(point: THREE.Vector3, radius: number, damage: number, team: Team, kind: Projectile) {
-    const burst: Burst = kind === 'hex' ? 'hex' : kind === 'plasma' ? 'plasma' : 'fire';
-    this.effect(burst, point, Y, clamp(radius * .55, .8, 2.2));
-    this.effect('dust', point, Y, clamp(radius * .45, .7, 1.6));
-    this.sound(kind === 'hex' ? 'magic' : 'explosion');
-    this.shake(clamp(radius * .045, .05, .14));
+  explode(point: THREE.Vector3, radius: number, kind: 'fire' | 'hex' | 'plasma' | 'dragon' = 'fire', team: Team = 'blue') {
+    this.effects.explode(point, radius, kind, team);
+    this.sound(kind === 'hex' ? 'magic' : kind === 'plasma' ? 'plasma' : kind === 'dragon' ? 'fireRoar' : 'explosion');
+    if (kind === 'dragon') this.sound('explosion');
+    this.shake(clamp(radius * .05, .06, .16));
+  }
+
+  private detonate(point: THREE.Vector3, radius: number, damage: number, team: Team, kind: Projectile) {
+    const fxKind = kind === 'hex' ? 'hex' : kind === 'plasma' ? 'plasma' : kind === 'dragonFlame' ? 'dragon' : 'fire';
+    this.explode(point, radius, fxKind, team);
     const enemies = this.soldiers.filter(t => !t.dead && (t.team !== team || t.rampaging));
     const r2 = radius * radius;
     for (const target of enemies) {
@@ -722,7 +739,10 @@ export class Game implements World {
       const dist = Math.sqrt(d2);
       const falloff = 1 - (dist / radius) * .72;
       const dir = target.root.position.clone().sub(point).setY(.35).normalize();
-      const hitZone: Zone | MountZone = (target.isDragon || target.rampaging) ? 'mountBody' : 'torso';
+      const hitZone: Zone | MountZone = (target.isBeast || target.rampaging) ? 'mountBody' : 'torso';
+      if ((kind === 'fireball' || kind === 'dragonFlame' || kind === 'boulder' || kind === 'grenade') && !target.isDragon && target.type !== 'titan') {
+        target.burnTimer = Math.max(target.burnTimer, kind === 'dragonFlame' ? 4.2 : 2.6);
+      }
       target.receive(
         { zone: hitZone, t: 0, point: target.center(hitZone), normal: dir.clone().negate(), part: isMountZone(hitZone) ? 'mount' : 'rider' },
         {
@@ -747,13 +767,16 @@ export class Game implements World {
       to.y -= .5 * g * dt * dt;
       a.velocity.y -= g * dt;
       const dir = ray.copy(a.velocity).normalize();
-      if (a.kind === 'shuriken' || a.kind === 'boulder') {
-        a.object.rotation.x += dt * 14;
-        a.object.rotation.y += dt * 18;
+      if (a.kind === 'shuriken' || a.kind === 'boulder' || a.kind === 'grenade' || a.kind === 'stone' || a.kind === 'boomerang') {
+        a.object.rotation.x += dt * (a.kind === 'boomerang' ? 4 : 14);
+        a.object.rotation.y += dt * (a.kind === 'boomerang' ? 24 : 18);
       } else {
         a.object.quaternion.setFromUnitVectors(Z, dir);
       }
-      const hitRadius = a.kind === 'boulder' || a.kind === 'dragonFlame' ? .42 : a.kind === 'cannonball' ? .22 : a.kind === 'fireball' || a.kind === 'hex' ? .18 : .024;
+      if (a.kind === 'flame') {
+        this.effect('fire', from, dir, 0.35);
+      }
+      const hitRadius = a.kind === 'boulder' || a.kind === 'dragonFlame' ? .42 : a.kind === 'flame' ? .36 : a.kind === 'cannonball' || a.kind === 'grenade' ? .24 : a.kind === 'fireball' || a.kind === 'hex' ? .18 : a.kind === 'boomerang' ? .22 : a.kind === 'stone' ? .09 : .024;
       let best: { target: Soldier; hit: Intersection } | undefined;
       for (const target of this.soldiers) {
         if (target.team === a.team && !target.rampaging) continue;
@@ -761,24 +784,35 @@ export class Game implements World {
         const hit = target.contact(from, to, hitRadius);
         if (hit && (!best || hit.t < best.hit.t)) best = { target, hit };
       }
-      const nonSticking = a.kind === 'ball' || a.kind === 'bullet' || a.kind === 'fireball' || a.kind === 'dragonFlame' || a.kind === 'hex' || a.kind === 'plasma' || a.kind === 'boulder' || a.kind === 'cannonball';
+      const nonSticking = a.kind === 'ball' || a.kind === 'bullet' || a.kind === 'fireball' || a.kind === 'dragonFlame' || a.kind === 'hex' || a.kind === 'plasma' || a.kind === 'boulder' || a.kind === 'cannonball' || a.kind === 'grenade' || a.kind === 'stone' || a.kind === 'boomerang' || a.kind === 'flame';
       if (best) {
         const { target, hit } = best;
         const { zone, point } = hit;
         from.copy(point).addScaledVector(dir, .069);
         const anchor = zone === 'shield' ? target.shield : isMountZone(zone) ? target.mountJoint(zone) : target.joint(zone);
-        const impactForce = a.kind === 'cannonball' || a.kind === 'boulder' ? 14 : a.kind === 'dragonFlame' ? 11.5 : a.kind === 'harpoon' ? 9.5 : a.kind === 'ball' || a.kind === 'bullet' || a.kind === 'plasma' ? 6.8 : a.kind === 'arrow' ? 2.62 : 4.2;
-        const dmgKind = a.kind === 'boulder' || a.kind === 'cannonball' || a.kind === 'fireball' || a.kind === 'dragonFlame' ? 'blunt' : 'pierce';
+        const impactForce = a.kind === 'cannonball' || a.kind === 'boulder' ? 14 : a.kind === 'dragonFlame' || a.kind === 'grenade' ? 11.5 : a.kind === 'harpoon' ? 9.5 : a.kind === 'ball' || a.kind === 'bullet' || a.kind === 'plasma' ? 6.8 : a.kind === 'stone' || a.kind === 'boomerang' ? 3.8 : a.kind === 'flame' ? 2.4 : a.kind === 'arrow' ? 2.62 : 4.2;
+        const dmgKind = a.kind === 'boulder' || a.kind === 'cannonball' || a.kind === 'fireball' || a.kind === 'dragonFlame' || a.kind === 'grenade' || a.kind === 'stone' || a.kind === 'boomerang' || a.kind === 'flame' ? 'blunt' : 'pierce';
         const impact = target.receive(hit, {
           dir, damage: a.damage, kind: dmgKind, projectile: a.kind, penetration: a.penetration, force: impactForce, fromPlayer: a.fromPlayer,
         });
+        if (a.kind === 'flame' && !target.isDragon && target.type !== 'titan') {
+          target.burnTimer = Math.max(target.burnTimer, 4.4);
+          if (Math.random() < 0.42) this.effects.burnZones.push({ x: target.root.position.x, z: target.root.position.z, radius: 1.5, life: 4.5, maxLife: 4.5, spawnTimer: 0, smokeTimer: 0, lightTimer: 0, team: a.team, dps: 16 });
+        }
         if (a.fromPlayer && this.controlled && !this.controlled.dead && impact !== 'deflect') {
           const isHead = zone === 'head' || zone === 'mountHead';
           this.controlled.ultCharge = Math.min(100, this.controlled.ultCharge + (isHead ? 24 : 14));
           this.onPlayerFeedback(isHead ? 'headshot' : 'hit');
         }
         if (impact === 'block') this.counter.blocked++;
-        if (a.splash) this.explode(point, a.splash, a.damage, a.team, a.kind);
+        if (a.splash) this.detonate(point, a.splash, a.damage, a.team, a.kind);
+        if (a.kind === 'boomerang' && a.age < 0.9) {
+          // Bounce & boomerang back smoothly toward the thrower!
+          a.velocity.negate().multiplyScalar(0.85);
+          a.velocity.y = Math.max(a.velocity.y, 1.8);
+          a.age = 0.92;
+          continue;
+        }
         if (nonSticking || !anchor || target.stuck > 24) a.object.removeFromParent();
         else if (impact === 'deflect' || (impact === 'block' && (target.type === 'knight' || target.type === 'dwarf' || target.type === 'paladin') && a.kind !== 'pilum' && a.kind !== 'harpoon')) {
           this.drop(a.object, dir.clone().reflect(hit.normal), false, 1.982);
@@ -788,8 +822,13 @@ export class Game implements World {
         }
       } else if (to.y <= .013 && Math.hypot(to.x, to.z) < 34) {
         from.lerp(to, clamp((from.y - .014) / (from.y - to.y)));
-        if (a.splash) this.explode(from, a.splash, a.damage, a.team, a.kind);
-        else this.effect('dust', from, undefined, .445);
+        if (a.splash) this.detonate(from, a.splash, a.damage, a.team, a.kind);
+        else {
+          this.effect('dust', from, undefined, .445);
+          if (a.kind === 'arrow' || a.kind === 'bolt' || a.kind === 'pilum' || a.kind === 'harpoon' || a.kind === 'shuriken') {
+            this.sound('arrowWood', .58);
+          }
+        }
         if (nonSticking) a.object.removeFromParent();
         else {
           this.grounded.push(a.object);
@@ -797,12 +836,23 @@ export class Game implements World {
         }
       } else if (a.age > 5.5 || to.y < -1 || to.lengthSq() > 2400) a.object.removeFromParent();
       else {
+        // Close-range Doppler arrow/bolt whiz past the camera!
+        if ((a.kind === 'arrow' || a.kind === 'bolt' || a.kind === 'harpoon') && a.age > .08 && a.age < 1.2) {
+          const camD2 = from.distanceToSquared(this.camera.position);
+          if (camD2 < 11.5 && Math.random() < .18) this.sound('arrowWhiz', .55);
+        }
         from.copy(to);
         if (a.kind === 'ball' || a.kind === 'bullet') this.effect('trail', from);
-        else if (a.kind === 'fireball' || a.kind === 'boulder' || a.kind === 'dragonFlame') this.effect('fire', from, undefined, a.kind === 'dragonFlame' ? .55 : .22);
-        else if (a.kind === 'hex') this.effect('hex', from, undefined, .22);
-        else if (a.kind === 'plasma') this.effect('plasma', from, undefined, .22);
-        else if (a.kind === 'cannonball') this.effect('smoke', from, undefined, .25);
+        else if (a.kind === 'fireball' || a.kind === 'boulder' || a.kind === 'dragonFlame' || a.kind === 'flame') {
+          this.effect('fire', from, undefined, a.kind === 'dragonFlame' ? .85 : a.kind === 'flame' ? .58 : .42);
+        }
+        else if (a.kind === 'grenade') {
+          this.effect('smoke', from, undefined, .24);
+          if (Math.random() < .6) this.effect('spark', from, undefined, .2);
+        }
+        else if (a.kind === 'hex') this.effect('hex', from, undefined, .32);
+        else if (a.kind === 'plasma') this.effect('plasma', from, undefined, .28);
+        else if (a.kind === 'cannonball') this.effect('smoke', from, undefined, .38);
         continue;
       }
       this.projectiles.splice(i, 1);
@@ -985,21 +1035,51 @@ export class Game implements World {
           ? [34, .42, undefined]
           : [w.damage, w.penetration, w.splash];
       this.launch(this.shot, s.team === 'blue' ? 'red' : 'blue', origin, hit.point.clone().addScaledVector(dir, .061), damage, pen, true, splash);
+      const releasePan = lateral > 0 ? .52 : -.52;
       this.sound(
         this.shot === 'fireball' || this.shot === 'hex' ? 'magic'
+          : this.shot === 'dragonFlame' ? 'fireRoar'
           : this.shot === 'plasma' ? 'plasma'
           : this.shot === 'cannonball' ? 'cannon'
-          : this.shot === 'boulder' ? 'smash'
-          : this.shot === 'ball' || this.shot === 'bullet' ? 'shot'
-          : this.shot === 'pilum' || this.shot === 'shuriken' ? 'swing'
-          : this.shot === 'bolt' || this.shot === 'harpoon' ? 'spring'
+          : this.shot === 'boulder' ? 'catapult'
+          : this.shot === 'ball' ? 'musketShot'
+          : this.shot === 'bullet' ? 'rifleShot'
+          : this.shot === 'grenade' ? 'grenadeThrow'
+          : this.shot === 'pilum' || this.shot === 'shuriken' ? 'throwBlade'
+          : this.shot === 'harpoon' ? 'ballista'
+          : this.shot === 'bolt' ? 'crossbow'
           : 'bow',
+        1,
+        releasePan,
       );
+      if (this.shot === 'arrow' || this.shot === 'bolt' || this.shot === 'harpoon') {
+        window.setTimeout(() => {
+          if (this.showcase && this.audio.enabled) this.sound('arrowWhiz', .72, releasePan * .45);
+        }, this.shot === 'arrow' ? 115 : 70);
+      }
+      const reloadCue: SoundKind | null =
+        this.shot === 'arrow' ? 'bowDraw'
+          : this.shot === 'bolt' ? 'crossbowReload'
+          : this.shot === 'harpoon' ? 'ballistaReload'
+          : this.shot === 'ball' ? 'musketReload'
+          : this.shot === 'bullet' ? 'rifleReload'
+          : this.shot === 'cannonball' ? 'cannonReload'
+          : this.shot === 'plasma' ? 'plasmaReload'
+          : null;
+      if (reloadCue) {
+        const delay = this.shot === 'bullet' ? 280 : this.shot === 'cannonball' ? 520 : this.shot === 'ball' ? 420 : 340;
+        window.setTimeout(() => {
+          if (this.showcase && this.audio.enabled) this.sound(reloadCue, .68, releasePan * .7);
+        }, delay);
+      }
       return;
     }
     const kick = tool === 'kick';
     const gear = tool === 'sever' ? 'dane' : kick ? 'fists' : this.melee;
     const w = WEAPONS[gear];
+    if (tool === 'sever') this.sound('heavySlash', .85);
+    else if (kick) this.sound('clubSwing', .85);
+    else this.sound(w.kind === 'blunt' ? 'clubSwing' : w.kind === 'pierce' ? 'stab' : w.cost > 26 ? 'heavySlash' : 'swordSlash', .8);
     const blow: Blow = {
       dir, gear, manual: true, kind: w.kind, force: kick ? 10.27 : gear === 'maul' || gear === 'club' ? 11.4 : w.damage * .139,
       sever: tool === 'sever', damage: kick ? 21 : tool === 'sever' ? 15 : w.damage, penetration: w.penetration,
@@ -1416,12 +1496,34 @@ export class Game implements World {
     }
     this.fly(dt);
     for (const piece of this.pieces) {
-      if (piece.update(dt) && piece.age < 1.45) {
-        this.effect('step', piece.object.position);
-        if (piece.flesh) this.effects.spot(piece.object.position, .095);
+      if (piece.update(dt) && piece.age < 1.8) {
+        if (piece.isMount) {
+          const groundPt = piece.object.position.clone().setY(.05);
+          this.effect('dust', groundPt, Y, 2.2);
+          this.sound('smash', 1.15);
+          this.sound('bodyFall', 1.0);
+          this.shake(.13);
+        } else {
+          this.effect('step', piece.object.position);
+          if (piece.flesh) this.effects.spot(piece.object.position, .095);
+        }
       }
     }
     this.effects.update(dt, this.camera);
+    // Enemies stepping through active ground fire patches catch fire!
+    if (this.effects.burnZones.length > 0 && !this.paused) {
+      for (const bz of this.effects.burnZones) {
+        const r2 = bz.radius * bz.radius;
+        for (const s of this.soldiers) {
+          if (s.dead || s.isDragon || s.type === 'titan') continue;
+          const dx = s.root.position.x - bz.x;
+          const dz = s.root.position.z - bz.z;
+          if (dx * dx + dz * dz < r2 && s.burnTimer < 1.2) {
+            s.burnTimer = 2.1;
+          }
+        }
+      }
+    }
     if (this.running) this.checkWinner(dt);
     this.tick++;
   }
@@ -1812,6 +1914,18 @@ export class Game implements World {
     this.renderer.dispose();
     canvas.remove();
   }
+
+  allies(team: Team) {
+    return this.record[team];
+  }
 }
 
 export type Stats = ReturnType<Game['stats']>;
+
+// Prevent stale pre-edit Game closures in React useRef when 3D model/unit modules hot-reload.
+const hot = (import.meta as ImportMeta & { hot?: { accept: (cb: () => void) => void } }).hot;
+if (hot) {
+  hot.accept(() => {
+    window.location.reload();
+  });
+}

@@ -1,6 +1,6 @@
 import { Matrix4, type Object3D, Quaternion, Vector3, type Group } from 'three';
 import { shieldDims } from './armory';
-import type { MountZone, UnitType, Zone } from './units';
+import { isBeastMount, type MountZone, type UnitType, type Zone } from './units';
 import { type Model, SIDES } from './model';
 
 export const clamp = (n: number, min = 0, max = 1) => Math.max(min, Math.min(max, n));
@@ -48,8 +48,8 @@ export function hitBoxes(m: Model) {
     addSeg(zone, 'rider', parent, 0, from, 0, 0, to, 0, radius);
   };
 
-  // Humanoid rider / warrior hitboxes (dragons are pure beasts with no rider)
-  if (m.mount?.kind !== 'dragon') {
+  // Humanoid rider / warrior hitboxes (pure beasts — dragon, bear, lion, sabertooth, wolf — have no human rider!)
+  if (!isBeastMount(m.mount?.kind)) {
     add('head', m.head, .096, .206, .171);
     add('torso', m.spine, .224, .383, .218);
     add('waist', m.hips, -.035, .145, .175);
@@ -83,6 +83,18 @@ export function hitBoxes(m: Model) {
         addSeg('mountWingL', 'mount', mnt.wings[1], 0, 0, 0, 2.05, .62, -.35, .34);
       }
       mnt.legs.forEach((leg, i) => addSeg(LEG_ZONES[i], 'mount', leg, 0, -.04, 0, 0, -1.12, 0, .19));
+    } else if (mnt.kind === 'bear' || mnt.kind === 'lion' || mnt.kind === 'sabertooth' || mnt.kind === 'wolf') {
+      const isBear = mnt.kind === 'bear';
+      const isLion = mnt.kind === 'lion';
+      const isSaber = mnt.kind === 'sabertooth';
+      const bodyY = isBear ? 1.02 : isLion ? .88 : isSaber ? .86 : .76;
+      const legLen = isBear ? .96 : isLion ? .84 : isSaber ? .82 : .74;
+      const bodyR = isBear ? .52 : isLion ? .36 : isSaber ? .37 : .28;
+      const bodyL = isBear ? .94 : isLion ? .86 : isSaber ? .82 : .72;
+      addSeg('mountBody', 'mount', mnt.group, 0, bodyY, -bodyL * .65, 0, bodyY + .06, bodyL * .62, bodyR * .96);
+      addSeg('mountHead', 'mount', mnt.head, 0, .06, -.05, 0, .18, .66, isBear ? .38 : .32);
+      if (mnt.tail) addSeg('mountTail', 'mount', mnt.tail, 0, -.02, 0, 0, -.12, isLion ? -.78 : isBear ? -.2 : -.56, isBear ? .16 : .14);
+      mnt.legs.forEach((leg, i) => addSeg(LEG_ZONES[i], 'mount', leg, 0, -.02, 0, 0, -legLen, .04, isBear ? .22 : isLion || isSaber ? .16 : .13));
     }
   }
 

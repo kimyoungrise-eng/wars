@@ -183,6 +183,7 @@ export class Ragdoll {
 export class Debris {
   age = 0;
   sleep = false;
+  isMount = false;
   private corners: Vector3[] = [];
   private localCenter: Vector3;
   private inertia: number;
@@ -191,6 +192,39 @@ export class Debris {
   private contactTime = 0;
   private scale: Vector3;
   private heavy = false;
+  private toppleCfg: {
+    startPos: Vector3;
+    startQuat: Quaternion;
+    side: number;
+    restY: number;
+    duration: number;
+    bounced: boolean;
+    rollQuat: Quaternion;
+    axisZ: Vector3;
+    slide: Vector3;
+  } | null = null;
+
+  static topple(object: Object3D, side: number, restY: number, duration = 0.85, slideDist = 0.28): Debris {
+    const d = new Debris(object, Y, true, 0);
+    d.isMount = true;
+    d.sleep = false;
+    d.age = 0;
+    const axisZ = vec(0, 0, 1);
+    const localSlide = vec(-side * slideDist, 0, 0).applyQuaternion(object.quaternion).setY(0);
+    d.toppleCfg = {
+      startPos: object.position.clone(),
+      startQuat: object.quaternion.clone(),
+      side: side >= 0 ? 1 : -1,
+      restY,
+      duration,
+      bounced: false,
+      rollQuat: q(),
+      axisZ,
+      slide: localSlide,
+    };
+    return d;
+  }
+
   constructor(readonly object: Object3D, dir: Vector3, readonly flesh: boolean, power: number) {
     const p = object.position.clone();
     const o = object.quaternion.clone();
@@ -212,6 +246,7 @@ export class Debris {
   }
 
   push(dir: Vector3, power: number) {
+    if (this.toppleCfg) return; // Fallen mounts stay flat on the ground
     this.sleep = false;
     this.contactTime = 0;
     this.age = 0;
@@ -226,6 +261,46 @@ export class Debris {
 
   update(t: number) {
     if (this.sleep) return false;
+    if (this.toppleCfg) {
+      const cfg = this.toppleCfg;
+      this.age += t;
+      const u = clamp(this.age / cfg.duration, 0, 1);
+      const targetAngle = cfg.side * Math.PI * 0.49;
+      let angle = 0;
+      let hit = false;
+      if (u < 0.16) {
+        // Brief stagger & knees buckling before losing balance
+        const k = u / 0.16;
+        angle = Math.sin(k * Math.PI) * cfg.side * 0.08;
+      } else if (u < 0.72) {
+        // Heavy gravity-accelerated roll onto its side
+        const k = (u - 0.16) / 0.56;
+        angle = targetAngle * k * k;
+      } else {
+        // Ground slam bounce & heavy settle flat on the turf
+        if (!cfg.bounced) {
+          cfg.bounced = true;
+          hit = true;
+        }
+        const k = (u - 0.72) / 0.28;
+        const bounce = Math.sin(k * Math.PI) * (1 - k * 0.55) * 0.095;
+        angle = targetAngle * (1 - bounce);
+      }
+      cfg.rollQuat.setFromAxisAngle(cfg.axisZ, angle);
+      this.object.quaternion.copy(cfg.startQuat).multiply(cfg.rollQuat);
+      const frac = Math.min(1, Math.abs(angle) / (Math.PI * 0.49));
+      const slideFrac = u < 0.16 ? 0 : Math.min(1, (u - 0.16) / 0.56);
+      this.object.position.copy(cfg.startPos).addScaledVector(cfg.slide, slideFrac * slideFrac);
+      // Raise origin smoothly to restY as it rotates 90° so the belly/side sits flush on the ground!
+      this.object.position.y = cfg.startPos.y + cfg.restY * Math.sin(frac * Math.PI * 0.5);
+      if (u >= 1) {
+        cfg.rollQuat.setFromAxisAngle(cfg.axisZ, targetAngle);
+        this.object.quaternion.copy(cfg.startQuat).multiply(cfg.rollQuat);
+        this.object.position.y = cfg.startPos.y + cfg.restY;
+        this.sleep = true;
+      }
+      return hit;
+    }
     const count = Math.ceil(t / dt);
     let hit = false;
     for (let i = 0; i < count; i++) {

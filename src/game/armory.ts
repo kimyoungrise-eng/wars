@@ -20,8 +20,8 @@ function blade(f: Forge, gear: Gear) {
   const small = gear === 'knife';
   const rapier = gear === 'rapier';
   const hell = gear === 'hellBlade';
-  const royal = gear === 'royalSword';
-  const curved = gear === 'bloodBlade' || gear === 'scimitar' || gear === 'mongolSabre' || gear === 'cutlass' || gear === 'khopesh';
+  const royal = gear === 'royalSword' || gear === 'zweihander';
+  const curved = gear === 'bloodBlade' || gear === 'scimitar' || gear === 'mongolSabre' || gear === 'cutlass' || gear === 'khopesh' || gear === 'talwar' || gear === 'shashka';
   const end = WEAPONS[gear].tip;
   const low = katana || royal || hell ? -.26 : -.132;
   const w = small || rapier ? .033 : hell ? .096 : royal ? .078 : gear === 'gladius' ? .072 : curved ? .064 : .056;
@@ -61,6 +61,10 @@ function blade(f: Forge, gear: Gear) {
     }
   }
   if (!small && !katana && !rapier && !curved && !hell) f.box(royal ? gold : iron, [0, .504, 0], [.016, (end - .34) * .79, .058]);
+  // Parrying hooks (Parierhaken) for Renaissance Landsknecht Zweihänder!
+  if (gear === 'zweihander') {
+    for (const s of sides) f.rod(steel, [s * .06, .42, 0], [s * .16, .52, 0], .02, .006, 5);
+  }
 }
 
 function axe(f: Forge, gear: Gear) {
@@ -123,7 +127,7 @@ function bow(f: Forge, crossbow: boolean, elven = false) {
   } else f.rod(elven ? ivory : brown, [0, -.136, .013], [0, .136, .013], .034);
 }
 
-function rifle(f: Forge, style: 'musket' | 'enfield' | 'mp40' | 'plasmaRifle' | 'revolver' | 'officerPistol' | 'laserCannon') {
+function rifle(f: Forge, style: 'musket' | 'enfield' | 'm1Garand' | 'mp40' | 'plasmaRifle' | 'revolver' | 'officerPistol' | 'laserCannon' | 'jezail' | 'charleville') {
   if (style === 'revolver' || style === 'officerPistol') {
     f.box(style === 'officerPistol' ? ink : brown, [0, -.06, -.08], [.046, .15, .07], [.3, 0, 0]);
     f.box(style === 'officerPistol' ? steel : iron, [0, .05, .04], [.052, .085, .18]);
@@ -149,12 +153,31 @@ function rifle(f: Forge, style: 'musket' | 'enfield' | 'mp40' | 'plasmaRifle' | 
     f.rod(steel, [0, .05, -.15], [0, .04, -.36], .014);
     return;
   }
-  if (style === 'enfield') {
-    f.plate(0x7a4326, [[-.36, -.1], [-.36, .06], [-.1, .05], [.72, .045], [.72, -.005], [.06, -.02], [-.14, -.025]], [0, .035, 0], .072, [0, -PI / 2, 0], .008);
+  if (style === 'enfield' || style === 'm1Garand') {
+    const stockCol = style === 'm1Garand' ? 0x854925 : 0x7a4326;
+    f.plate(stockCol, [[-.36, -.1], [-.36, .06], [-.1, .05], [.72, .045], [.72, -.005], [.06, -.02], [-.14, -.025]], [0, .035, 0], .072, [0, -PI / 2, 0], .008);
     f.rod(iron, [0, .095, -.05], [0, .095, .94], .032, .026, 8);
     f.box(iron, [0, -.01, .16], [.048, .08, .12]);
-    for (const z of [.22, .56, .74]) f.rod(bronze, [0, .08, z], [0, .08, z + .035], .042);
-    f.box(bronze, [0, .01, -.35], [.08, .17, .03]);
+    for (const z of [.22, .56, .74]) f.rod(style === 'm1Garand' ? iron : bronze, [0, .08, z], [0, .08, z + .035], .042);
+    f.box(style === 'm1Garand' ? iron : bronze, [0, .01, -.35], [.08, .17, .03]);
+    return;
+  }
+  if (style === 'jezail') {
+    // Iconic curved ivory-inlaid Ottoman / jezail musket barrel
+    f.plate(0x52301a, [[-.44, -.16], [-.44, .03], [-.14, .06], [.16, .05], [1.05, .03], [1.05, -.01], [.16, -.02], [-.14, -.04]], [0, .035, 0], .068, [0, -PI / 2, 0], .008);
+    f.rod(steel, [0, .105, -.06], [0, .105, 1.24], .034, .026, 10);
+    for (const z of [.16, .48, .82, 1.12]) f.rod(gold, [0, .1, z], [0, .1, z + .035], .042);
+    f.box(ivory, [0, .02, -.34], [.076, .12, .09]);
+    return;
+  }
+  if (style === 'charleville') {
+    // Napoleonic Old Guard flintlock musket with gleaming socket bayonet
+    f.plate(0x6e3d21, [[-.38, -.11], [-.38, .06], [-.12, .05], [.94, .04], [.94, -.01], [.12, -.02], [-.12, -.025]], [0, .036, 0], .074, [0, -PI / 2, 0], .009);
+    f.rod(steel, [0, .11, -.06], [0, .11, 1.14], .038, .031, 10);
+    for (const z of [.18, .55, .88]) f.rod(steel, [0, .105, z], [0, .105, z + .038], .046);
+    // Long triangular bayonet!
+    f.rod(silver, [0, .12, 1.1], [0, .12, 1.48], .018, .003, 4);
+    f.box(gold, [0, .015, -.37], [.095, .18, .032]);
     return;
   }
   // Classic matchlock musket
@@ -186,21 +209,59 @@ export function drawWeapon(f: Forge, gear: Gear) {
   switch (gear) {
     case 'spear':
     case 'dory':
-    case 'valkyrieSpear': {
-      const ornate = gear === 'dory' || gear === 'valkyrieSpear';
-      f.rod(gear === 'valkyrieSpear' ? gold : ornate ? tan : wood, [0, -1.022, 0], [0, 1.131, 0], .031, .028, 8);
-      f.rod(iron, [0, -1.024, 0], [0, -.937, 0], .027, .036);
-      f.rod(gold, [0, -.95, 0], [0, -.927, 0], .037);
-      f.rod(brown, [0, .741, 0], [0, 1.089, 0], .036);
-      for (const y of [.739, 1.002, 1.059]) f.rod(ornate ? gold : leather, [0, y, 0], [0, y + .041, 0], .047);
+    case 'valkyrieSpear':
+    case 'immortalSpear':
+    case 'iklwa': {
+      const shortIklwa = gear === 'iklwa';
+      const ornate = gear === 'dory' || gear === 'valkyrieSpear' || gear === 'immortalSpear';
+      f.rod(gear === 'valkyrieSpear' ? gold : ornate ? tan : wood, [0, shortIklwa ? -.35 : -1.022, 0], [0, shortIklwa ? .65 : 1.131, 0], .031, .028, 8);
+      if (gear === 'immortalSpear') {
+        f.gem(gold, [0, -1.04, 0], [.062, .068, .062]); // Classic golden pomegranate counterweight!
+      } else {
+        f.rod(iron, [0, shortIklwa ? -.38 : -1.024, 0], [0, shortIklwa ? -.3 : -.937, 0], .027, .036);
+        f.rod(gold, [0, shortIklwa ? -.32 : -.95, 0], [0, shortIklwa ? -.29 : -.927, 0], .037);
+      }
+      f.rod(brown, [0, shortIklwa ? .38 : .741, 0], [0, shortIklwa ? .62 : 1.089, 0], .036);
+      for (const y of shortIklwa ? [.38, .58] : [.739, 1.002, 1.059]) f.rod(ornate ? gold : leather, [0, y, 0], [0, y + .041, 0], .047);
       if (gear === 'valkyrieSpear') {
         for (const s of sides) f.plate(0xf6f9ff, [[0, 1.06], [s * .16, 1.15], [s * .22, 1.04], [0, .94]], [0, 0, 0], .018);
       } else if (ornate) {
-        f.path(0xb9282a, [[0, .979, 0], [-.116, .897, .042], [-.245, .908, .082], [-.281, .85, .08]], .033);
-      } else {
+        f.path(gear === 'immortalSpear' ? gold : 0xb9282a, [[0, .979, 0], [-.116, .897, .042], [-.245, .908, .082], [-.281, .85, .08]], .033);
+      } else if (!shortIklwa) {
         f.path(0x773329, [[-.025, 1.061, 0], [-.068, .823, 0], [-.061, .76, 0], [-.036, .731, 0], [.013, .752, 0], [.058, .872, 0], [.019, 1.01, 0]], .018);
       }
-      point(f, 1.112, ornate ? .34 : .321, .072, ornate);
+      point(f, shortIklwa ? .65 : 1.112, shortIklwa ? .39 : ornate ? .34 : .321, shortIklwa ? .085 : .072, ornate);
+      return;
+    }
+    case 'taiaha':
+    case 'boStaff': {
+      const isBo = gear === 'boStaff';
+      f.rod(isBo ? 0x6e4226 : 0x452619, [0, -.95, 0], [0, 1.18, 0], .032, .03, 8);
+      if (isBo) {
+        for (const y of [-.95, 1.08]) f.rod(steel, [0, y, 0], [0, y + .12, 0], .036, .036, 8);
+        for (const y of [-.3, 0, .3]) f.rod(gold, [0, y, 0], [0, y + .04, 0], .036);
+      } else {
+        // Carved paddle end & crimson feather tuft for Maori Taiaha
+        f.plate(0x5a3220, [[-.068, 1.08], [.068, 1.08], [.082, 1.38], [0, 1.48], [-.082, 1.38]], [0, 0, 0], .028, undefined, .006);
+        f.rod(0xba232e, [0, .92, 0], [0, 1.05, 0], .055, .042, 8);
+        f.gem(0x28b88c, [0, 1.08, .022], [.024, .03, .016]);
+      }
+      return;
+    }
+    case 'jiHalberd': {
+      // Qin Dynasty bronze Ji halberd (spear tip + side dagger blade)
+      f.rod(0x5d3926, [0, -1.0, 0], [0, 1.18, 0], .032, .028, 8);
+      point(f, 1.14, .38, .062, true);
+      f.plate(bronze, [[0, 1.08], [.34, 1.02], [.38, .92], [0, .96]], [0, 0, 0], .024, undefined, .005);
+      f.rod(gold, [0, .92, 0], [0, 1.12, 0], .042);
+      return;
+    }
+    case 'handGrenade': {
+      // Cast-iron black-powder grenade with sizzling lit fuse!
+      f.gem(ink, [0, .14, .06], [.11, .11, .11], undefined, 1);
+      f.rod(bronze, [0, .23, .06], [0, .29, .06], .032, .028, 6);
+      f.gem(0xff7718, [0, .34, .06], [.045, .065, .045]);
+      f.gem(0xfff08a, [0, .35, .06], [.026, .04, .026]);
       return;
     }
     case 'trident':
@@ -277,13 +338,297 @@ export function drawWeapon(f: Forge, gear: Gear) {
       axe(f, gear); return;
     case 'bow': case 'crossbow': case 'elvenBow':
       bow(f, gear === 'crossbow', gear === 'elvenBow'); return;
-    case 'musket': case 'enfield': case 'mp40': case 'plasmaRifle': case 'revolver': case 'officerPistol': case 'laserCannon':
+    case 'musket': case 'enfield': case 'm1Garand': case 'mp40': case 'plasmaRifle': case 'revolver': case 'officerPistol': case 'laserCannon': case 'jezail': case 'charleville':
       rifle(f, gear); return;
     case 'catapultArm': case 'ballistaBow': case 'cannonBarrel':
-      // Operator's siege torch / linstock
+    case 'trebuchetArm': case 'organVolley': case 'bombardBarrel': case 'mortarShell':
+      // Operator's siege linstock / glowing ignition torch (NO giant sword!)
       f.rod(wood, [0, -.15, 0], [0, .62, 0], .024);
+      f.rod(bronze, [0, .54, 0], [0, .62, 0], .034);
       f.gem(0xff7718, [0, .68, 0], [.06, .09, .06]);
       return;
+    case 'hwachaRack': case 'beeRockets':
+      // Long bamboo rocket-salvo igniter matchstick!
+      f.rod(0x9c7432, [0, -.18, 0], [0, .82, 0], .018, .016, 6);
+      f.gem(0xff4a14, [0, .86, 0], [.05, .075, .05]);
+      f.gem(0xffdf40, [0, .86, 0], [.026, .042, .026]);
+      return;
+    case 'ramBeam':
+      // Heavy timber siege mallet / push-lever (NOT a sword!)
+      f.rod(wood, [0, -.22, 0], [0, .58, 0], .028, .026, 6);
+      f.box(iron, [0, .62, 0], [.22, .12, .12]);
+      return;
+    case 'siphonNozzle':
+      // Byzantine bronze siphon pump lever / flame wand!
+      f.rod(bronze, [0, -.15, 0], [0, .66, 0], .026, .022, 7);
+      f.oval(gold, [0, .7, 0], [.06, .06, .08]);
+      f.gem(0xff6b1a, [0, .76, 0], [.045, .07, .045]);
+      return;
+    case 'towerBow':
+      // Archer's bow held high atop the Siege Tower battlement!
+      bow(f, false, false);
+      return;
+    case 'sarissa': {
+      // Towering 18-foot Macedonian double-pointed pike
+      f.rod(wood, [0, -.95, 0], [0, 1.98, 0], .028, .021, 7);
+      f.rod(bronze, [0, -.98, 0], [0, -.82, 0], .032, .01, 6);
+      f.plate(steel, [[-.044, 1.88], [0, 2.24], [.044, 1.88], [0, 1.96]], [0, 0, 0], .02);
+      return;
+    }
+    case 'contus': {
+      // Massive Parthian cataphract two-handed iron-tipped lance
+      f.rod(wood, [0, -.75, 0], [0, 1.92, 0], .032, .02, 7);
+      f.rod(gold, [0, -.12, 0], [0, .06, 0], .055, .045, 7);
+      f.plate(steel, [[-.048, 1.82], [0, 2.18], [.048, 1.82]], [0, 0, 0], .024);
+      return;
+    }
+    case 'falx': {
+      // Feared inward-curved Dacian war-scythe
+      f.rod(wood, [0, -.22, 0], [0, .78, 0], .03, .028, 7);
+      f.plate(steel, [[-.028, .72], [.032, .72], [.068, 1.08], [.035, 1.38], [-.14, 1.56], [-.22, 1.48], [-.06, 1.28], [-.015, 1.02]], [0, 0, 0], .024);
+      f.rod(bronze, [0, .7, 0], [0, .76, 0], .036, .036, 7);
+      return;
+    }
+    case 'varangianAxe': {
+      // Imperial gilded Byzantine Varangian Dane axe
+      f.rod(wood, [0, -.28, 0], [0, 1.22, 0], .028, .025, 7);
+      f.rod(gold, [0, 1.08, 0], [0, 1.18, 0], .036, .036, 7);
+      f.plate(steel, [[0, 1.08], [.12, 1.06], [.34, 1.32], [.36, .92], [.12, 1.14], [0, 1.16]], [0, 0, 0], .028);
+      f.plate(gold, [[.08, 1.12], [.28, 1.22], [.28, 1.02], [.08, 1.1]], [0, 0, .018], .01);
+      f.plate(steel, [[-.03, 1.18], [0, 1.42], [.03, 1.18]], [0, 0, 0], .02);
+      return;
+    }
+    case 'falcata': {
+      // Celtiberian forward-curved hacking sword
+      f.rod(leather, [0, -.12, 0], [0, .14, 0], .024, .024, 6);
+      f.gem(gold, [0, -.14, 0], [.032, .032, .032]);
+      f.plate(steel, [[-.028, .12], [.03, .12], [.072, .48], [.085, .74], [.01, .98], [-.045, .86], [-.022, .48]], [0, 0, 0], .022);
+      return;
+    }
+    case 'kopis': {
+      // Heavy Carthaginian / Greek downward-chopping curved sword
+      f.rod(leather, [0, -.12, 0], [0, .14, 0], .025, .025, 6);
+      f.gem(bronze, [0, -.14, 0], [.036, .032, .03]);
+      f.plate(steel, [[-.026, .12], [.032, .12], [.068, .54], [.092, .84], [.025, 1.02], [-.035, .88], [-.018, .52]], [0, 0, 0], .024);
+      return;
+    }
+    case 'kukri': {
+      // Iconic inward-angled Nepalese Gurkha chopping blade
+      f.rod(wood, [0, -.1, 0], [0, .14, 0], .024, .022, 6);
+      f.rod(bronze, [0, .13, 0], [0, .16, 0], .03, .03, 6);
+      f.plate(steel, [[-.02, .15], [.035, .15], [.075, .44], [.12, .68], [.045, .82], [.005, .62], [-.015, .36]], [0, 0, 0], .022);
+      return;
+    }
+    case 'urumi': {
+      // Coiling Wootz steel Kalaripayattu whip-sword
+      f.rod(gold, [0, -.1, 0], [0, .14, 0], .028, .026, 6);
+      f.box(gold, [0, .14, 0], [.12, .026, .04]);
+      const pts: V3[] = [[0, .15, 0], [.12, .48, .06], [-.1, .82, -.04], [.14, 1.18, .05], [-.04, 1.54, 0]];
+      for (let i = 1; i < pts.length; i++) f.rod(silver, pts[i - 1], pts[i], .018, .012, 5);
+      f.plate(silver, [[-.08, 1.48], [-.02, 1.66], [.02, 1.52]], [0, 0, 0], .01);
+      return;
+    }
+    case 'sagaris': {
+      // Scythian armor-piercing single-headed war-axe
+      f.rod(wood, [0, -.18, 0], [0, .86, 0], .026, .022, 7);
+      f.plate(bronze, [[0, .74], [.22, .86], [.24, .68], [0, .78]], [0, 0, 0], .024);
+      f.plate(steel, [[0, .74], [-.2, .78], [-.02, .82]], [0, 0, 0], .018);
+      return;
+    }
+    case 'assyrianMace': {
+      // Heavy bronze-spiked Mesopotamian siege mace
+      f.rod(wood, [0, -.16, 0], [0, .82, 0], .03, .028, 7);
+      f.gem(bronze, [0, .88, 0], [.105, .115, .105]);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        f.rod(gold, [Math.cos(a) * .08, .88, Math.sin(a) * .08], [Math.cos(a) * .16, .88, Math.sin(a) * .16], .028, .006, 5);
+      }
+      return;
+    }
+    case 'celticSword': {
+      // Nobleman's long iron Celtic decapitating sword
+      f.rod(leather, [0, -.14, 0], [0, .14, 0], .024, .024, 6);
+      f.box(bronze, [0, .14, 0], [.18, .036, .042]);
+      f.gem(gold, [0, -.16, 0], [.038, .034, .038]);
+      f.plate(steel, [[-.034, .16], [.034, .16], [.028, 1.08], [0, 1.2], [-.028, 1.08]], [0, 0, 0], .022);
+      return;
+    }
+    case 'palmBow':
+      // Towering 6-foot Nubian seasoned palm wood self-bow
+      bow(f, false, false);
+      return;
+    case 'woodenClub': {
+      // Heavy gnarled prehistoric oak/mammoth-thigh bone club with flint spikes
+      f.rod(wood, [0, -.2, 0], [0, .58, 0], .032, .085, 8);
+      f.gem(0x523721, [0, .62, 0], [.108, .125, .108], undefined, 1);
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2;
+        f.rod(0x5a606a, [Math.cos(a) * .06, .58, Math.sin(a) * .06], [Math.cos(a) * .135, .61, Math.sin(a) * .135], .028, .004, 4);
+      }
+      return;
+    }
+    case 'flintSpear': {
+      // Early-man wooden shaft with lashed jagged flint spearhead
+      f.rod(wood, [0, -.42, 0], [0, 1.32, 0], .024, .022, 6);
+      f.rod(leather, [0, 1.24, 0], [0, 1.34, 0], .034, .03, 6);
+      f.plate(0x636972, [[-.048, 1.28], [0, 1.62], [.048, 1.28], [0, 1.36]], [0, 0, 0], .026);
+      return;
+    }
+    case 'boneBow': {
+      // Prehistoric curved rib-bone hunting bow
+      f.rod(ivory, [0, -.68, -.08], [0, -.36, .04], .026, .022, 6);
+      f.rod(ivory, [0, -.36, .04], [0, .36, .04], .022, .022, 6);
+      f.rod(ivory, [0, .36, .04], [0, .68, -.08], .022, .026, 6);
+      f.rod(leather, [0, -.08, .04], [0, .08, .04], .028, .028, 6);
+      f.rod(0xcabca0, [0, -.68, -.08], [0, .68, -.08], .006, .006, 4);
+      return;
+    }
+    case 'slingStone': {
+      // Woven leather shepherd/hunter sling holding a smooth river stone
+      f.rod(leather, [0, -.08, 0], [0, .42, .08], .01, .01, 4);
+      f.rod(leather, [0, -.08, 0], [0, .42, -.08], .01, .01, 4);
+      f.oval(leather, [0, .46, 0], [.055, .028, .055]);
+      f.gem(0x888f96, [0, .48, 0], [.05, .046, .05], undefined, 1);
+      return;
+    }
+    case 'boneSpear': {
+      // Agile tribal hunter's feathered bone-tipped throwing spear
+      f.rod(0x8f6b3e, [0, -.38, 0], [0, 1.35, 0], .02, .018, 6);
+      f.rod(0xe03232, [0, -.36, 0], [0, -.2, 0], .038, .014, 5);
+      f.plate(ivory, [[-.038, 1.3], [0, 1.62], [.038, 1.3]], [0, 0, 0], .02);
+      return;
+    }
+    case 'masaiSpear': {
+      // Classic Maasai warrior spear: long narrow iron blade on short central wood grip + long iron butt-spike
+      f.rod(iron, [0, -.58, 0], [0, .02, 0], .018, .012, 6);
+      f.rod(wood, [0, .02, 0], [0, .58, 0], .024, .024, 6);
+      f.plate(steel, [[-.028, .56], [0, 1.48], [.028, .56]], [0, 0, 0], .016);
+      return;
+    }
+    case 'tomahawk': {
+      // Apache swift war hatchet with eagle feathers tied beneath the head
+      f.rod(wood, [0, -.16, 0], [0, .62, 0], .022, .02, 6);
+      f.plate(steel, [[0, .48], [.22, .62], [.22, .4], [0, .54]], [0, 0, 0], .022);
+      f.plate(steel, [[0, .5], [-.1, .53], [-.14, .5], [0, .54]], [0, 0, 0], .016);
+      f.rod(0xd93838, [0, .4, -.04], [0, .2, -.12], .016, .006, 4);
+      return;
+    }
+    case 'curvedDagger': {
+      // Iconic ivory-handled stealth curved assassin dagger
+      f.rod(ivory, [0, -.1, 0], [0, .14, 0], .022, .022, 6);
+      f.box(gold, [0, .14, 0], [.14, .024, .03]);
+      f.plate(steel, [[-.022, .14], [.024, .14], [.05, .44], [.02, .68], [-.022, .46]], [0, 0, 0], .016);
+      return;
+    }
+    case 'stoneAxe': {
+      // Heavy Paleolithic wooden haft with chunky lashed flint hand-axe head!
+      f.rod(wood, [0, -.24, 0], [0, .72, 0], .032, .036, 7);
+      f.rod(leather, [0, .54, 0], [0, .68, 0], .048, .048, 7);
+      f.plate(0x636972, [[-.08, .54], [.14, .48], [.28, .66], [.12, .76], [-.08, .68]], [0, 0, 0], .048);
+      return;
+    }
+    case 'boomerangBlade': {
+      // Carved ochre & red painted Australian returning boomerang!
+      f.plate(0xc46b28, [[-.04, -.04], [.04, -.04], [.28, .28], [.24, .34], [0, .06], [-.24, .34], [-.28, .28]], [0, 0, 0], .026);
+      f.box(ivory, [0, .05, .016], [.12, .04, .01]);
+      return;
+    }
+    case 'flamethrowerGun': {
+      // Industrial steel & brass flamethrower nozzle with pilot blue/orange flame!
+      f.rod(0x3a3e42, [0, -.12, 0], [0, .86, 0], .044, .036, 8);
+      f.box(leather, [0, .08, -.08], [.08, .26, .1]);
+      f.rod(gold, [0, .72, 0], [0, .94, 0], .055, .04, 8);
+      f.gem(0xff8c1a, [0, .98, 0], [.05, .085, .05]);
+      f.gem(0xfff08a, [0, .98, 0], [.026, .045, .026]);
+      return;
+    }
+    case 'medKit': {
+      // Glowing white & red-cross field medic wand / emergency satchel!
+      f.rod(ivory, [0, -.12, 0], [0, .62, 0], .028, .028, 7);
+      f.box(ivory, [0, .62, 0], [.24, .22, .12]);
+      f.box(0xd92626, [0, .62, .065], [.14, .045, .016]);
+      f.box(0xd92626, [0, .62, .065], [.045, .14, .016]);
+      f.gem(0x45ff8c, [0, .78, 0], [.06, .06, .06]);
+      return;
+    }
+    case 'stiletto': {
+      // Small ultra-agile thief's slim razor dagger!
+      f.rod(0x24262e, [0, -.08, 0], [0, .1, 0], .02, .02, 6);
+      f.box(iron, [0, .1, 0], [.1, .02, .026]);
+      f.plate(steel, [[-.016, .1], [.016, .1], [0, .48]], [0, 0, 0], .014);
+      return;
+    }
+    case 'golemFist': {
+      // Giant mossy boulder gauntlet encasing the golem's fist!
+      f.gem(0x767a72, [0, .28, 0], [.28, .3, .28], undefined, 1);
+      f.gem(0x526e44, [0, .42, .08], [.16, .1, .14], undefined, 1);
+      f.box(0xffc938, [0, .28, .22], [.14, .04, .04]);
+      return;
+    }
+    case 'titanBlade': {
+      // Colossal volcanic obsidian & molten lava greatsword!
+      f.rod(0x2b1b18, [0, -.26, 0], [0, .24, 0], .042, .042, 7);
+      f.box(gold, [0, .24, 0], [.38, .085, .085]);
+      f.plate(0x2e201e, [[-.09, .26], [.09, .26], [.12, 1.48], [0, 1.88], [-.12, 1.48]], [0, 0, 0], .044);
+      f.plate(0xff5a14, [[-.04, .32], [.04, .32], [.05, 1.38], [0, 1.66], [-.05, 1.38]], [0, 0, .028], .016);
+      return;
+    }
+    case 'anubisCrook': {
+      // Ornate Egyptian gilded jackal was-scepter glowing with turquoise & gold!
+      f.rod(0x1f2228, [0, -.42, 0], [0, 1.15, 0], .028, .028, 7);
+      f.rod(gold, [0, .98, 0], [0, 1.16, 0], .04, .04, 7);
+      f.plate(gold, [[-.04, 1.15], [.18, 1.32], [.28, 1.24], [.06, 1.12]], [0, 0, 0], .032);
+      f.gem(0x2ef0d8, [0, 1.18, 0], [.055, .055, .055]);
+      return;
+    }
+    case 'ruyiStaff': {
+      // Sun Wukong's legendary Ruyi Jingu Bang: gleaming golden bands & blazing crimson shaft!
+      f.rod(0xb81d24, [0, -.78, 0], [0, 1.38, 0], .03, .03, 8);
+      f.rod(gold, [0, -.82, 0], [0, -.52, 0], .046, .042, 8);
+      f.rod(gold, [0, 1.08, 0], [0, 1.42, 0], .042, .046, 8);
+      f.gem(0xffd24d, [0, 1.44, 0], [.048, .048, .048]);
+      return;
+    }
+    case 'mjolnir': {
+      // Thor's iconic stubby leather-wrapped silver thunder hammer crackling with blue energy!
+      f.rod(leather, [0, -.18, 0], [0, .48, 0], .034, .034, 7);
+      f.box(0x8899ad, [0, .62, 0], [.36, .24, .22]);
+      f.box(0x45c8ff, [0, .62, .112], [.24, .08, .016]);
+      f.gem(0x45c8ff, [0, .74, 0], [.07, .05, .07]);
+      return;
+    }
+    case 'vajra': {
+      // Radiant golden Hindu thunderbolt trident-scepter!
+      f.rod(gold, [0, -.36, 0], [0, 1.16, 0], .03, .03, 7);
+      f.gem(0xffdf40, [0, .55, 0], [.085, .085, .085]);
+      for (const s of sides) {
+        f.path(gold, [[0, .98, 0], [s * .16, 1.12, 0], [s * .14, 1.36, 0], [0, 1.44, 0]], .024);
+      }
+      f.rod(0xffe96a, [0, 1.08, 0], [0, 1.56, 0], .038, .006, 6);
+      return;
+    }
+    case 'gorgonBow': {
+      // Emerald serpent-curved recurve bow!
+      f.rod(0x286e38, [0, -.72, -.06], [0, -.36, .06], .028, .024, 6);
+      f.rod(0x286e38, [0, -.36, .06], [0, .36, .06], .024, .024, 6);
+      f.rod(0x286e38, [0, .36, .06], [0, .72, -.06], .024, .028, 6);
+      f.gem(0x9eff38, [0, .72, -.06], [.04, .04, .04]);
+      f.gem(0x9eff38, [0, -.72, -.06], [.04, .04, .04]);
+      f.rod(0xa8ffb8, [0, -.72, -.06], [0, .72, -.06], .006, .006, 4);
+      return;
+    }
+    case 'kanabo': {
+      // Towering Japanese Oni iron-studded war club!
+      f.rod(0x282428, [0, -.28, 0], [0, 1.32, 0], .034, .072, 8);
+      for (let y = .35; y < 1.25; y += .22) {
+        for (let i = 0; i < 4; i++) {
+          const a = (i / 4) * Math.PI * 2;
+          f.gem(iron, [Math.cos(a) * .068, y, Math.sin(a) * .068], [.028, .028, .028]);
+        }
+      }
+      return;
+    }
+    case 'bearClaw': case 'lionBite': case 'saberBite': case 'wolfBite':
     case 'fists': return;
     default: blade(f, gear);
   }
@@ -292,7 +637,16 @@ export function drawWeapon(f: Forge, gear: Gear) {
 export function shieldDims(type: UnitType): V3 {
   switch (type) {
     case 'legionary': return [.389, .605, .105];
-    case 'knight': case 'cavalry': case 'paladin': return [.364, .51, .1];
+    case 'knight': case 'cavalry': case 'hussar': case 'paladin': case 'templar': return [.364, .51, .1];
+    case 'immortal': return [.38, .54, .11];
+    case 'zulu': return [.34, .62, .08];
+    case 'masai': return [.34, .58, .08];
+    case 'amazon': return [.34, .32, .09];
+    case 'rajput': case 'kalari': return [.34, .34, .1];
+    case 'phalanx': case 'carthaginian': return [.44, .44, .13];
+    case 'iberian': case 'scythian': return [.32, .32, .09];
+    case 'assyrian': return [.42, .62, .11];
+    case 'celtic': return [.38, .58, .1];
     case 'spartan': return [.479, .479, .155];
     case 'viking': case 'valkyrie': return [.42, .42, .108];
     case 'mongol': return [.38, .38, .1];
@@ -305,14 +659,66 @@ export function shieldDims(type: UnitType): V3 {
 
 function shield(f: Forge, type: UnitType, p: Palette) {
   const [w, h] = shieldDims(type);
-  if (type === 'knight' || type === 'cavalry' || type === 'paladin') {
+  if (type === 'knight' || type === 'cavalry' || type === 'hussar' || type === 'paladin' || type === 'templar') {
     const layer = (s: number, c: number, z: number) => {
       const pts: V2[] = [[-1, .78], [-.64, .807], [0, .983], [.64, .807], [1, .78], [.919, -.184], [.657, -.599], [0, -1], [-.657, -.599], [-.919, -.184]];
       f.plate(c, pts.map(([x, y]) => [x * s * w, y * s * h]), [0, 0, z], .039, undefined, .009);
     };
-    layer(1, type === 'paladin' ? gold : mail, .003); layer(.951, gold, .03); layer(.857, type === 'paladin' ? ivory : p.cloth, .055);
-    f.plate(gold, [[0, -.35], [.056, -.13], [.046, .034], [.23, .002], [.23, .16], [.046, .135], [.089, .304], [-.089, .304], [-.046, .135], [-.23, .16], [-.23, .002], [-.046, .034], [-.056, -.13]], [0, 0, .094], .016);
+    layer(1, type === 'paladin' ? gold : mail, .003); layer(.951, type === 'templar' ? steel : gold, .03); layer(.857, type === 'paladin' || type === 'templar' ? ivory : p.cloth, .055);
+    const crossCol = type === 'templar' ? p.cloth : gold;
+    f.plate(crossCol, [[0, -.35], [.056, -.13], [.046, .034], [.23, .002], [.23, .16], [.046, .135], [.089, .304], [-.089, .304], [-.046, .135], [-.23, .16], [-.23, .002], [-.046, .034], [-.056, -.13]], [0, 0, .094], .016);
     diamond(f, .084, .068, .108, type === 'paladin' ? 0x35c8ff : pale);
+  } else if (type === 'zulu') {
+    // Iconic oval cowhide Isihlangu shield with stitched center lacing
+    f.oval(0x3a261b, [0, 0, .02], [w * .98, h, .042], undefined, 16);
+    f.oval(ivory, [-.05, .14, .052], [w * .52, h * .45, .028], undefined, 12);
+    f.oval(p.cloth, [.06, -.16, .052], [w * .46, h * .42, .028], undefined, 12);
+  } else if (type === 'assyrian') {
+    // Tall arched Mesopotamian iron-bossed wicker siege pavise
+    f.box(0x8e6b3d, [0, 0, .02], [w * 1.65, h * 1.78, .05]);
+    f.box(bronze, [0, 0, .052], [w * 1.72, .08, .03]);
+    f.gem(bronze, [0, .1, .06], [.11, .11, .06]);
+  } else if (type === 'celtic') {
+    // Ornate painted oval Celtic shield with iron spine & boar boss
+    f.oval(p.cloth, [0, 0, .02], [w * .98, h, .042], undefined, 16);
+    f.box(wood, [0, 0, .048], [.085, h * 1.75, .03]);
+    f.gem(bronze, [0, 0, .072], [.115, .115, .06]);
+  } else if (type === 'kalari') {
+    // Gleaming small brass Kalaripayattu buckler
+    f.oval(gold, [0, 0, .02], [w, h, .04], undefined, 16);
+    f.gem(bronze, [0, 0, .058], [.11, .11, .055]);
+  } else if (type === 'carthaginian') {
+    // White & imperial purple Tanit round hoplite shield
+    f.oval(ivory, [0, 0, .02], [w, h, .046], undefined, 18);
+    f.hoop(gold, [0, 0, .05], w * .92, .032, undefined, undefined, 18);
+    f.plate(0x6e2b9e, [[-.16, -.16], [0, .12], [.16, -.16]], [0, 0, .055], .02);
+    f.gem(0x6e2b9e, [0, .18, .055], [.08, .08, .02]);
+    f.rod(wood, [0, -h * 1.05, -.01], [0, h * 1.05, -.01], .026);
+    for (let i = -3; i <= 3; i++) f.box(tan, [0, i * .12, .07], [.085, .028, .022]);
+  } else if (type === 'masai') {
+    // Classic Maasai painted oval buffalo-hide shield with red/black/white heraldry
+    f.oval(ivory, [0, 0, .02], [w, h, .04], undefined, 16);
+    f.oval(0xb82424, [0, 0, .045], [w * .72, h * .76, .02], undefined, 14);
+    f.oval(0x1f1916, [0, 0, .058], [w * .36, h * .46, .018], undefined, 12);
+    f.box(ivory, [0, 0, .068], [.04, h * 1.85, .014]);
+    f.rod(wood, [0, -h * 1.02, -.01], [0, h * 1.02, -.01], .022);
+  } else if (type === 'amazon') {
+    // Crescent bronze & leather Amazon Pelta shield
+    f.plate(bronze, [
+      [-w * .95, h * .65], [-w * .4, h * .18], [0, h * .05], [w * .4, h * .18], [w * .95, h * .65],
+      [w * .8, -h * .45], [0, -h * .95], [-w * .8, -h * .45],
+    ], [0, 0, .02], .042, undefined, .01);
+    f.plate(0x9e2424, [
+      [-w * .72, h * .45], [0, -h * .08], [w * .72, h * .45],
+      [w * .62, -h * .38], [0, -h * .76], [-w * .62, -h * .38],
+    ], [0, 0, .052], .02);
+    f.gem(gold, [0, -h * .25, .07], [.075, .075, .04]);
+  } else if (type === 'immortal') {
+    // Woven wicker Sparabara rectangular shield with bronze boss
+    f.box(0x8c6334, [0, 0, .02], [w * 1.85, h * 1.9, .055]);
+    f.box(bronze, [0, 0, .055], [w * 1.72, h * 1.76, .02]);
+    f.box(p.cloth, [0, 0, .07], [w * 1.4, h * 1.4, .016]);
+    f.oval(gold, [0, 0, .085], [.11, .11, .06]);
   } else if (type === 'dwarf') {
     const pts: V2[] = [[-w, h * .55], [0, h], [w, h * .55], [w, -h * .55], [0, -h], [-w, -h * .55]];
     f.plate(iron, pts, [0, 0, .02], .055, undefined, .01);
@@ -377,7 +783,8 @@ export function makeWeapon(parent: THREE.Object3D, gear: Gear) {
 export const projectileLengths: Record<Projectile, number> = {
   arrow: .879, bolt: .64, pilum: 1.756, ball: .059,
   fireball: .28, hex: .22, bullet: .12, plasma: .42, shuriken: .18,
-  boulder: .48, harpoon: 2.1, cannonball: .28, dragonFlame: .46,
+  boulder: .48, harpoon: 2.1, cannonball: .28, dragonFlame: .46, grenade: .24, stone: .16,
+  boomerang: .42, flame: .34,
 };
 
 // Projectile origin is its tip, with the shaft trailing along local -Z.
@@ -427,6 +834,30 @@ export function missile(parent: THREE.Object3D, kind: Projectile, team: Team) {
     if (kind === 'cannonball') {
       f.gem(0x282d38, [0, 0, -.1], [.18, .18, .18], undefined, 1);
       f.gem(0xff7722, [0, 0, -.2], [.1, .1, .14]);
+      return;
+    }
+    if (kind === 'grenade') {
+      f.gem(0x1f2228, [0, 0, -.08], [.14, .14, .14], undefined, 1);
+      f.rod(bronze, [0, .12, -.08], [0, .18, -.08], .038, .032, 6);
+      f.gem(0xff7b1c, [0, .23, -.08], [.06, .085, .06]);
+      f.gem(0xfff18a, [0, .24, -.08], [.032, .048, .032]);
+      return;
+    }
+    if (kind === 'stone') {
+      // Whizzing smooth grey river stone slung at high velocity
+      f.gem(0x888f96, [0, 0, -.05], [.1, .085, .105], undefined, 1);
+      return;
+    }
+    if (kind === 'boomerang') {
+      // Spinning carved wooden ochre boomerang!
+      f.plate(0xc46b28, [[-.05, -.05], [.05, -.05], [.32, .26], [.26, .34], [0, .06], [-.26, .34], [-.32, .26]], [0, 0, -.04], .03, [Math.PI / 2, 0, 0]);
+      f.box(ivory, [0, .02, -.02], [.14, .032, .016]);
+      return;
+    }
+    if (kind === 'flame') {
+      // Roaring fiery napalm stream puff!
+      f.gem(0xff5a14, [0, 0, -.12], [.18, .16, .24], undefined, 1);
+      f.gem(0xffd23f, [0, 0, -.08], [.11, .1, .14]);
       return;
     }
     if (kind === 'harpoon') {
