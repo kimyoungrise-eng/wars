@@ -11,13 +11,14 @@ import {
   type ArenaId, type Composition, type Gear, type Projectile, type Team, type UnitType,
 } from './game/units';
 import {
-  createTournament, matchNumber, nextMatch, playedCount, recordWinner, simulateAll, simulateWinner, ROUND_LABEL,
+  allEntrantCount, createTournament, matchNumber, nextMatch, playedCount, recordWinner, simulateAll, simulateRound,
+  simulateWinner, sizeOptions, totalFights, userNextMatch,
   type Entrant, type TMatch, type TournamentFormat, type TournamentState,
 } from './game/tournament';
 import type { Clip } from './game/motion';
 import { Brand, Flag, Helm, Portrait } from './components/Artwork';
 import { ImpactTools, Meter, Roster, UnitPanel, WarriorDetails } from './components/Panels';
-import { Bracket, EntrantPicker } from './components/Tournament';
+import { EntrantPicker, TournamentBracket } from './components/Tournament';
 
 const tabs = [
   { id: 'showcase', label: 'Showcase', icon: <Helm /> },
@@ -123,9 +124,10 @@ export default function App() {
   // Knockout tournament (1v1 and 2v2) — React-side state driving the duel/battle engine match by match.
   const [inTournament, setInTournament] = useState(false);
   const [tFormat, setTFormat] = useState<TournamentFormat>('1v1');
+  const [tSize, setTSize] = useState<number>(() => allEntrantCount('1v1'));
   const [myEnabled, setMyEnabled] = useState(true);
   const [myPicks, setMyPicks] = useState<UnitType[]>(['knight']);
-  const [bracket, setBracket] = useState<TournamentState>(() => createTournament('1v1', ['knight']));
+  const [bracket, setBracket] = useState<TournamentState>(() => createTournament('1v1', ['knight'], allEntrantCount('1v1')));
   const [matchPhase, setMatchPhase] = useState<'setup' | 'playing' | 'done' | 'draw' | 'champion'>('setup');
   const [playingMatchId, setPlayingMatchId] = useState<TMatch['id'] | null>(null);
   const [playingMatch, setPlayingMatch] = useState<TMatch | null>(null);
@@ -274,9 +276,9 @@ export default function App() {
       tourneyTimer.current = window.setTimeout(() => startTournamentMatch(nxt), 1700);
     }
   };
-  const newTournament = (format: TournamentFormat = tFormat, picks: UnitType[] = myPicks, enabled: boolean = myEnabled) => {
+  const newTournament = (format: TournamentFormat = tFormat, picks: UnitType[] = myPicks, enabled: boolean = myEnabled, size: number = tSize) => {
     stopTournamentTimers();
-    const state = createTournament(format, enabled ? picks : []);
+    const state = createTournament(format, enabled ? picks : [], size);
     applyBracket(state);
     setLastResult(null);
     playingRef.current = null;
@@ -288,9 +290,9 @@ export default function App() {
     setMatchPhase('setup');
     loadMatchPreview(nextMatch(state));
   };
-  const reseedIfFresh = (format: TournamentFormat, picks: UnitType[], enabled: boolean) => {
+  const reseedIfFresh = (format: TournamentFormat, picks: UnitType[], enabled: boolean, size: number = tSize) => {
     if (playedCount(bracketRef.current) > 0) return;
-    const state = createTournament(format, enabled ? picks : []);
+    const state = createTournament(format, enabled ? picks : [], size);
     applyBracket(state);
     setLastResult(null);
     setMatchPhase('setup');
@@ -340,8 +342,8 @@ export default function App() {
     setMatchPhase('setup');
     loadMatchPreview(nextMatch(bracketRef.current));
   };
-  const simulateCurrentTournamentMatch = () => {
-    const match = playingRef.current ?? nextMatch(bracketRef.current);
+  const simulateCurrentTournamentMatch = (matchArg?: TMatch) => {
+    const match = matchArg ?? playingRef.current ?? nextMatch(bracketRef.current);
     if (!match?.a || !match.b) return;
     recordedRef.current = null;
     finishTournamentMatch(match, simulateWinner(match.a, match.b));
@@ -361,6 +363,27 @@ export default function App() {
     if (updated.champion) {
       const champ = updated.champion;
       run(g => { if (g.controlled) g.releaseControl(); g.showcaseUnit(champ.types[0], 'blue'); });
+    }
+  };
+  const simulateRoundTournament = () => {
+    stopTournamentTimers();
+    autoWatchRef.current = false;
+    setAutoWatch(false);
+    playingRef.current = null;
+    recordedRef.current = null;
+    const updated = simulateRound(bracketRef.current);
+    applyBracket(updated);
+    setPlayingMatch(null);
+    setPlayingMatchId(null);
+    setLastResult(null);
+    if (updated.champion) {
+      recordedRef.current = 'final';
+      setMatchPhase('champion');
+      const champ = updated.champion;
+      run(g => { if (g.controlled) g.releaseControl(); g.showcaseUnit(champ.types[0], 'blue'); });
+    } else {
+      setMatchPhase('done');
+      loadMatchPreview(nextMatch(updated));
     }
   };
   const toggleAutoWatch = () => {
@@ -389,7 +412,14 @@ export default function App() {
       setMyPicks(picks);
     }
     if (format === '1v1') picks = picks.slice(0, 1);
-    newTournament(format, picks, myEnabled);
+    const size = allEntrantCount(format);
+    setTSize(size);
+    newTournament(format, picks, myEnabled, size);
+  };
+  const changeTSize = (size: number) => {
+    if (size === tSize) return;
+    setTSize(size);
+    newTournament(tFormat, myPicks, myEnabled, size);
   };
   const toggleMyPick = (type: UnitType) => {
     let picks: UnitType[];
@@ -588,9 +618,14 @@ export default function App() {
   </>;
   const tNext = nextMatch(bracket);
   const tDrawMatch = matchPhase === 'draw' ? bracket.matches.find(m => m.id === playingMatchId) ?? null : null;
-  const tActionMatch = tDrawMatch ?? tNext;
-  const tUserInMatch = !!(tActionMatch && (tActionMatch.a?.isUser || tActionMatch.b?.isUser));
-  const tUserLabel = tActionMatch?.a?.isUser ? tActionMatch.a.label : tActionMatch?.b?.isUser ? tActionMatch.b.label : '';
+  const tUserMatch = tDrawMatch && (tDrawMatch.a?.isUser || tDrawMatch.b?.isUser) ? tDrawMatch : userNextMatch(bracket);
+  const tPrimaryMatch = tDrawMatch ?? tUserMatch ?? tNext;
+  const tFightsTotal = totalFights(bracket);
+  const tFightsDone = playedCount(bracket);
+  const tUserInPrimary = !!(tPrimaryMatch && (tPrimaryMatch.a?.isUser || tPrimaryMatch.b?.isUser));
+  const tLastNextLabel = lastResult?.match.nextMatchId
+    ? bracket.matches.find(m => m.id === lastResult.match.nextMatchId)?.roundLabel ?? null
+    : null;
   const arenaPopover = <div className="panel popover arena-menu">
     <h3 className="panel-heading">Battlegrounds & Forts</h3>
     {ARENAS.map(a => <button key={a.id} className="menu-item arena-item" onClick={() => changeArena(a.id)}>
@@ -939,8 +974,8 @@ export default function App() {
             </div>
           </div>
           <div className="tourney-mid">
-            {ROUND_LABEL[playingMatch.round]} {playingMatch.round === 'F' ? '' : playingMatch.index}
-            <small>Match {matchNumber(bracket, playingMatch.id)} of 7 • {tFormat === '1v1' ? '1 vs 1' : '2 vs 2'} • Fight to the death!</small>
+            {playingMatch.roundLabel} {playingMatch.roundShort === 'F' ? '' : playingMatch.indexInRound}
+            <small>Fight {matchNumber(bracket, playingMatch.id)} of {tFightsTotal} • {tFormat === '1v1' ? '1 vs 1' : '2 vs 2'} • Fight to the death!</small>
           </div>
           <div className="tourney-side red">
             {playingMatch.b.types.map((t, i) => <span className="fighter-pic" key={`${t}-${i}`}><Portrait type={t} team="red" /></span>)}
@@ -955,10 +990,11 @@ export default function App() {
             {stats.paused ? <Play fill="currentColor" /> : <Pause fill="currentColor" />}<span>{stats.paused ? 'Resume' : 'Pause'}</span>
           </button>
           {speedControls}
-          <span className="tourney-progress" aria-label={`${playedCount(bracket)} of 7 matches played`}>
-            {bracket.matches.map(m => <i key={m.id} className={m.played ? 'done' : m.id === playingMatch.id ? 'current' : ''} />)}
+          <span className="tourney-bar-progress" aria-label={`${tFightsDone} of ${tFightsTotal} fights decided`}>
+            <span className="tourney-progress-track"><span className="tourney-progress-fill" style={{ display: 'block', width: `${Math.round((tFightsDone / Math.max(1, tFightsTotal)) * 100)}%` }} /></span>
+            <span className="tourney-bar-label">{tFightsDone}/{tFightsTotal}</span>
           </span>
-          <button className="raised" onClick={simulateCurrentTournamentMatch} title="Skip this fight and decide it instantly">
+          <button className="raised" onClick={() => simulateCurrentTournamentMatch()} title="Skip this fight and decide it instantly">
             <Zap size={16} /><span>Simulate result</span>
           </button>
           <button className="raised" onClick={leaveMatch} title="Stop this fight and go back to the bracket (no result recorded)">
@@ -976,12 +1012,29 @@ export default function App() {
               <button className={tFormat === '1v1' ? 'gold' : ''} aria-pressed={tFormat === '1v1'} onClick={() => changeTFormat('1v1')}>1 vs 1</button>
               <button className={tFormat === '2v2' ? 'gold' : ''} aria-pressed={tFormat === '2v2'} onClick={() => changeTFormat('2v2')}>2 vs 2 Teams</button>
             </div>
+            <div className="tourney-size-toggle inset" role="group" aria-label="Tournament size — how many warriors">
+              {sizeOptions(tFormat).map(n => (
+                <button key={n} className={tSize === n ? 'gold' : ''} aria-pressed={tSize === n} onClick={() => changeTSize(n)}
+                  title={n === allEntrantCount(tFormat) ? 'Every warrior in the game fights!' : `${n} ${tFormat === '1v1' ? 'warriors' : 'teams'}`}>
+                  {n === allEntrantCount(tFormat) ? `ALL ${n}` : n}
+                </button>
+              ))}
+            </div>
           </div>
           <p className="tourney-sub">
-            8 {tFormat === '1v1' ? 'fighters' : 'teams of 2'} enter — every match is a fight to the death, the loser is out, the winner climbs the bracket.
-            Quarter-finals → Semi-finals → The Final → Champion. Pick your fighter below, fight your matches yourself with <b>Play</b>,
-            or press <b>Auto-play</b> and watch the whole tournament play itself.
+            {tSize === allEntrantCount(tFormat)
+              ? `ALL ${bracket.entrantCount} ${tFormat === '1v1' ? 'warriors' : 'teams of 2'} — the whole roster! `
+              : `${bracket.entrantCount} ${tFormat === '1v1' ? 'fighters' : 'teams of 2'} enter — `}
+            every fight is to the death, the loser is out, the winner climbs: {bracket.rounds.map(r => r.short).join(' → ')} → Champion.
+            Tap <b>Play your match</b> on any of your cards to fight it yourself, or press <b>Auto-play</b> and let them all play itself.
           </p>
+          <div className="tourney-progressline">
+            <span>{tFightsDone} / {tFightsTotal} fights decided</span>
+            <div className="tourney-progress-track" role="progressbar" aria-valuenow={tFightsDone} aria-valuemax={tFightsTotal} aria-label="Tournament progress">
+              <div className="tourney-progress-fill" style={{ width: `${Math.round((tFightsDone / Math.max(1, tFightsTotal)) * 100)}%` }} />
+            </div>
+            <span>{bracket.champion ? `Champion: ${bracket.champion.label}` : `${bracket.entrantCount} in • ${bracket.entrantCount - tFightsDone} still alive`}</span>
+          </div>
 
           <EntrantPicker
             format={tFormat}
@@ -993,13 +1046,13 @@ export default function App() {
           />
 
           {matchPhase === 'draw' && <div className="tourney-result-banner draw">
-            <Swords size={20} /><span>Draw — both sides fell in {tDrawMatch ? `${ROUND_LABEL[tDrawMatch.round]} ${tDrawMatch.round === 'F' ? '' : tDrawMatch.index}` : 'that match'}! Fight it again to decide who advances.</span>
+            <Swords size={20} /><span>Draw — both sides fell in {tDrawMatch ? `${tDrawMatch.roundLabel} ${tDrawMatch.roundShort === 'F' ? '' : tDrawMatch.indexInRound}` : 'that match'}! Fight it again to decide who advances.</span>
           </div>}
           {lastResult && matchPhase === 'done' && <div className="tourney-result-banner">
-            <Trophy size={20} /><span>{lastResult.winner.label} beats {lastResult.loser.label} — {lastResult.winner.isUser ? 'you advance!' : 'advances'} {lastResult.match.round === 'SF' ? 'to THE FINAL!' : 'to the semi-final!'}</span>
+            <Trophy size={20} /><span>{lastResult.winner.label} beats {lastResult.loser.label} — {lastResult.winner.isUser ? 'you advance' : 'advances'}{tLastNextLabel ? ` to ${tLastNextLabel}!` : '!'}</span>
           </div>}
 
-          <Bracket state={bracket} nextId={matchPhase === 'champion' ? null : (tActionMatch?.id ?? null)} />
+          <TournamentBracket state={bracket} onFight={(m, asUser) => startTournamentMatch(m, asUser)} />
 
           {matchPhase === 'champion' && bracket.champion ? <div className="tourney-actions">
             <div className="tourney-next">
@@ -1007,40 +1060,50 @@ export default function App() {
                 <Trophy size={20} fill="currentColor" />
                 <strong>{bracket.champion.label} {bracket.champion.isUser ? '— YOUR CHAMPION! You lifted the trophy!' : 'wins the tournament!'}</strong>
               </div>
-              <small>7 fights, 1 survivor. Run it back with a new bracket, or change your fighter above before the first fight.</small>
+              <small>{tFightsTotal} fights, 1 survivor. Run it back with a new bracket, or change your fighter above before the first fight.</small>
             </div>
             <button className="raised" onClick={() => newTournament()}><RotateCcw size={17} />New tournament</button>
             <button className="raised" onClick={simulateAllTournament}><Sparkles size={17} />Simulate again</button>
             <button className="raised" onClick={exitTournament}><X size={16} />Exit</button>
           </div> : <div className="tourney-actions">
             <div className="tourney-next">
-              {tActionMatch?.a && tActionMatch.b ? <>
+              {tPrimaryMatch?.a && tPrimaryMatch.b ? <>
                 <div className="tourney-vs">
-                  <strong>{tActionMatch.a.label}</strong><span className="vs">VS</span><strong>{tActionMatch.b.label}</strong>
-                  {tUserInMatch && <span className="you-chip">YOUR MATCH</span>}
+                  <strong>{tPrimaryMatch.a.label}</strong><span className="vs">VS</span><strong>{tPrimaryMatch.b.label}</strong>
+                  {tUserInPrimary && <span className="you-chip">YOUR MATCH</span>}
                 </div>
                 <small>
-                  {matchPhase === 'draw' ? 'Replay the drawn match — ' : ''}
-                  {ROUND_LABEL[tActionMatch.round]} {tActionMatch.round === 'F' ? '' : tActionMatch.index} • Match {matchNumber(bracket, tActionMatch.id)} of 7 •{' '}
+                  {matchPhase === 'draw' ? 'Replay the drawn match — ' : tUserMatch && tNext && tUserMatch.id !== tNext.id ? 'Your next match — tap Play and jump straight in! ' : ''}
+                  {tPrimaryMatch.roundLabel} {tPrimaryMatch.roundShort === 'F' ? '' : tPrimaryMatch.indexInRound} • Fight {matchNumber(bracket, tPrimaryMatch.id)} of {tFightsTotal} •{' '}
                   {tFormat === '1v1' ? '1 vs 1' : '2 vs 2'} • Loser is out of the tournament!
+                  {tNext && tUserMatch && tNext.id !== tUserMatch.id && tNext.a && tNext.b ? ` • Next in bracket order: ${tNext.a.label} vs ${tNext.b.label}` : ''}
                 </small>
-              </> : <div className="tourney-vs"><strong>Tournament finished</strong></div>}
+              </> : <div className="tourney-vs"><strong>{myEnabled ? 'Your fighter is out of the tournament — new bracket?' : 'Every fight decided!'}</strong></div>}
             </div>
-            {tActionMatch && <>
-              <button className="launch gold" onClick={() => startTournamentMatch(tActionMatch)}>
-                <Swords />{matchPhase === 'draw' ? 'Fight again' : `Fight ${tActionMatch.round}${tActionMatch.round === 'F' ? '' : tActionMatch.index}`}
+            {tPrimaryMatch && <>
+              <button className="launch gold" onClick={() => startTournamentMatch(tPrimaryMatch, tUserInPrimary)}
+                title={tUserInPrimary ? 'Play this match yourself — WASD move, mouse aim, LMB attack, RMB dodge, E skill, R burst' : undefined}>
+                {tUserInPrimary ? <><Gamepad2 />Play my match</> : <><Swords />{matchPhase === 'draw' ? 'Fight again' : `Fight ${tPrimaryMatch.roundShort}${tPrimaryMatch.roundShort === 'F' ? '' : tPrimaryMatch.indexInRound}`}</>}
               </button>
-              {tUserInMatch && (
-                <button className="raised" onClick={() => startTournamentMatch(tActionMatch, true)} title="Control your fighter yourself — WASD move, mouse aim, LMB attack, RMB dodge, E skill, R burst">
-                  <Gamepad2 size={18} />Play as {tUserLabel}
+              {tUserInPrimary && (
+                <button className="raised" onClick={() => startTournamentMatch(tPrimaryMatch, false)} title="Let the AI fight this one for you">
+                  <Swords size={17} />Watch AI fight
+                </button>
+              )}
+              {tNext && tPrimaryMatch.id !== tNext.id && (
+                <button className="raised" onClick={() => startTournamentMatch(tNext)} title="Fight the next match in bracket order">
+                  <Swords size={17} />Fight next match
                 </button>
               )}
               <button className={`raised ${autoWatch ? 'gold' : ''}`} aria-pressed={autoWatch} onClick={toggleAutoWatch}
                 title="Let them play itself: every match starts automatically one after another (at 2x speed)">
                 <Play size={16} fill="currentColor" />{autoWatch ? 'Auto-play ON — stop' : 'Auto-play all matches'}
               </button>
-              <button className="raised" onClick={simulateCurrentTournamentMatch} title="Decide this match instantly without watching the fight">
+              <button className="raised" onClick={() => simulateCurrentTournamentMatch(tPrimaryMatch)} title="Decide this match instantly without watching the fight">
                 <Zap size={16} />Simulate match
+              </button>
+              <button className="raised" onClick={simulateRoundTournament} title="Instantly decide the rest of the current round">
+                <Zap size={16} />Simulate round
               </button>
               <button className="raised" onClick={simulateAllTournament} title="Instantly decide every remaining match">
                 <Sparkles size={16} />Simulate all
@@ -1085,6 +1148,7 @@ export default function App() {
           <p><b>100% Manual Aim &amp; Action Controls</b> Click Play (or press P) in any mode! Move your mouse freely over the shoulder to aim straight at enemy heads, torsos, or legs (click the battlefield for 360° look, hold F for precision zoom ADS). Left-Click shoots or chains 3-hit combos with head-cleaving high strikes, Right-Click or Shift Dodge Dashes with Perfect Dodge slow-mo, Space jumps, E fires your Skill, R unleashes Resonance Burst, Q toggles optional Lock-On, 1/2/3 swaps squadmates, and Alt frees the cursor.</p>
           <p><b>Paint Armies on the Battlefield</b> In Battle mode, pick any warrior from Blue or Red, then click or hold-and-drag across the ground to arrange troops in custom formations. Right-click to erase, right-drag to rotate the camera, or toggle Rotate.</p>
           <p><b>50 Warriors, Dragons &amp; Siege</b> Command Dragons, Demons, Zombies, Valkyries, Kings, Generals, Farmers, Mongol Khans, Pirates, Pharaohs, Paladins, Grim Reapers, Giants, Cyborgs, Wizards, Elephants, and Siege Engines.</p>
+          <p><b>Knockout Tournament</b> ALL 113 warriors (or 57 teams in 2v2) in one giant single-elimination bracket — Round of 113 → Round of 64 → … → Quarter-finals → Semi-finals → The Final. Pick your fighter, then tap <b>Play your match</b> on his card to control him yourself, <b>Auto-play</b> to watch every fight play itself, or jump straight to your match anytime. Smaller cups (8 / 32) are in the size buttons.</p>
           <p><b>Battlegrounds &amp; Forts</b> Switch between 6 arenas including Stone Fortress, Desert Citadel, Frozen Keep, Obsidian Fort, and Warfront Bunker anytime.</p>
         </div>
         <dl className="shortcuts">{[['P', 'Play warrior'], ['Mouse', 'Manual aim'], ['F', 'Zoom ADS'], ['LMB', 'Attack / Shoot'], ['RMB / Shift', 'Dodge & sprint'], ['Space', 'Jump'], ['E', 'Skill'], ['R', 'Burst'], ['Q', 'Lock-On'], ['Esc', 'Exit']].map(([key, label]) => <div key={key}><dt>{key}</dt><dd>{label}</dd></div>)}</dl>
