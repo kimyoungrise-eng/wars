@@ -17,6 +17,8 @@ export interface Attack {
   aimX: number;
   contacted: Set<number>;
   released: boolean;
+  drew?: boolean;
+  reloaded?: boolean;
 }
 
 const PI = Math.PI;
@@ -174,6 +176,27 @@ export class Motion {
           mnt.tail.rotation.y = Math.sin(time * 3.1) * .32;
           mnt.tail.rotation.x = Math.sin(time * 1.9) * .08;
         }
+      } else if (mnt.kind === 'bear' || mnt.kind === 'lion' || mnt.kind === 'sabertooth' || mnt.kind === 'wolf') {
+        const isCat = mnt.kind === 'lion' || mnt.kind === 'sabertooth';
+        const isWolf = mnt.kind === 'wolf';
+        const gallop = stride * (isWolf ? .88 : isCat ? .78 : .56);
+        const swipe = a ? Math.sin(clamp((p - .12) / .65) * PI) : 0;
+        if (hasPart(mnt.legs[0])) mnt.legs[0].rotation.x = Math.sin(this.phase) * gallop - swipe * (mnt.kind === 'bear' ? 1.15 : .85);
+        if (hasPart(mnt.legs[1])) mnt.legs[1].rotation.x = Math.sin(this.phase + (isCat || isWolf ? .55 : PI)) * gallop - swipe * (mnt.kind === 'bear' ? .95 : .55);
+        if (hasPart(mnt.legs[2])) mnt.legs[2].rotation.x = Math.sin(this.phase + PI) * gallop;
+        if (hasPart(mnt.legs[3])) mnt.legs[3].rotation.x = Math.sin(this.phase + (isCat || isWolf ? PI + .55 : 0)) * gallop;
+        mnt.group.position.y = Math.abs(Math.sin(this.phase)) * (isWolf ? .14 : isCat ? .12 : .06) * stride + swipe * .14;
+        mnt.group.rotation.x = Math.sin(this.phase) * .08 * stride - (a ? .28 * wind - .24 * drive : 0);
+        if (hasPart(mnt.head)) {
+          mnt.head.rotation.x = Math.sin(time * 2.6) * .07 - (a ? .3 * wind - .36 * drive : 0);
+          mnt.head.rotation.y = Math.sin(time * 1.9) * .12;
+          if (mnt.jaw && hasPart(mnt.jaw)) {
+            mnt.jaw.rotation.x = .08 + Math.max(0, Math.sin(time * 2.8)) * .08 + swipe * .58;
+          }
+        }
+        if (mnt.tail && hasPart(mnt.tail)) {
+          mnt.tail.rotation.y = Math.sin(time * (isWolf ? 6.5 : 3.4)) * (isWolf ? .45 : .3);
+        }
       } else {
         const gallop = (wild ? Math.max(.85, stride * 1.25) : stride) * (mnt.kind === 'horse' ? .68 : .38);
         if (hasPart(mnt.legs[0])) mnt.legs[0].rotation.x = Math.sin(this.phase) * gallop;
@@ -206,15 +229,23 @@ export class Motion {
       }
     }
 
-    // Animate Valkyrie & Demon Back Wings!
+    // Animate Valkyrie & Demon Back Wings (Polish Winged Hussar keeps stately rigid eagle frames!)
     if (m.wings) {
-      const flapRate = running ? 9.5 : moving ? 6.2 : 3.2;
-      const flapAmp = running ? .48 : moving ? .32 : .16;
-      const wBeat = Math.sin(time * flapRate) * flapAmp;
-      m.wings[0].rotation.y = -.22 - wBeat;
-      m.wings[1].rotation.y = .22 + wBeat;
-      m.wings[0].rotation.z = -.08 - wBeat * .35;
-      m.wings[1].rotation.z = .08 + wBeat * .35;
+      if (s.type === 'hussar') {
+        const shiver = Math.sin(time * 8) * .025;
+        m.wings[0].rotation.y = -.08 - shiver;
+        m.wings[1].rotation.y = .08 + shiver;
+        m.wings[0].rotation.z = -.04;
+        m.wings[1].rotation.z = .04;
+      } else {
+        const flapRate = running ? 9.5 : moving ? 6.2 : 3.2;
+        const flapAmp = running ? .48 : moving ? .32 : .16;
+        const wBeat = Math.sin(time * flapRate) * flapAmp;
+        m.wings[0].rotation.y = -.22 - wBeat;
+        m.wings[1].rotation.y = .22 + wBeat;
+        m.wings[0].rotation.z = -.08 - wBeat * .35;
+        m.wings[1].rotation.z = .08 + wBeat * .35;
+      }
     }
 
     // Animate Siege Engines (Catapult arm, Cannon recoil, rolling wheels!)
@@ -226,15 +257,39 @@ export class Motion {
       if (sg.arm) {
         const fire = SHOTS.boulder.release;
         const swing = a?.kind === 'boulder'
-          ? (p < fire ? -smooth(0, fire * .7, p) * .35 : -0.35 + smooth(fire, fire + .18, p) * 1.45 - smooth(fire + .25, 1, p) * 1.1)
+          ? (sg.kind === 'trebuchet'
+            // Authentic counterweight trebuchet: negative windup hoists ballast box high, positive throw drops ballast box straight DOWN and whips boulder UP & FORWARD!
+            ? (p < fire * .65 ? -smooth(0, fire * .65, p) * .48 : -.48 + smooth(fire * .65, fire + .18, p) * 1.85 - smooth(fire + .35, 1, p) * 1.37)
+            : (p < fire ? -smooth(0, fire * .7, p) * .35 : -.35 + smooth(fire, fire + .18, p) * 1.45 - smooth(fire + .25, 1, p) * 1.1))
           : 0;
         sg.arm.rotation.x = swing;
       }
       if (sg.barrel) {
-        const fire = SHOTS.cannonball.release;
-        const recoil = a?.kind === 'cannonball' ? arc(p, fire, fire + .25) : 0;
-        sg.barrel.position.z = .2 - recoil * .32;
-        sg.barrel.rotation.x = -recoil * .12;
+        if (sg.kind === 'batteringRam') {
+          const ram = a ? Math.sin(clamp((p - .16) / .64) * PI) : 0;
+          sg.barrel.position.z = ram * 1.12 - (a && p < .18 ? smooth(0, .18, p) * .48 : 0);
+        } else if (sg.kind === 'hwacha') {
+          const recoil = a?.kind === 'fireball' ? arc(p, SHOTS.fireball.release, SHOTS.fireball.release + .22) : 0;
+          sg.barrel.position.z = .1 - recoil * .16;
+        } else if (sg.kind === 'nestOfBees') {
+          const recoil = a?.kind === 'fireball' ? arc(p, SHOTS.fireball.release, SHOTS.fireball.release + .2) : 0;
+          sg.barrel.position.z = .12 - recoil * .16;
+        } else if (sg.kind === 'organGun') {
+          const recoil = a?.kind === 'ball' ? arc(p, SHOTS.ball.release, SHOTS.ball.release + .24) : 0;
+          sg.barrel.position.z = .15 - recoil * .26;
+        } else if (sg.kind === 'greekFire') {
+          const jet = a?.kind === 'flame' ? .07 * Math.sin(time * 36) : 0;
+          sg.barrel.position.z = .15 - jet;
+        } else if (sg.kind === 'mortar') {
+          const recoil = a?.kind === 'grenade' ? arc(p, SHOTS.grenade.release, SHOTS.grenade.release + .26) : 0;
+          sg.barrel.position.y = .78 - recoil * .18;
+          sg.barrel.position.z = .02 - recoil * .14;
+        } else {
+          const fire = SHOTS.cannonball.release;
+          const recoil = a?.kind === 'cannonball' ? arc(p, fire, fire + .28) : 0;
+          sg.barrel.position.z = .15 - recoil * (sg.kind === 'bombard' ? .46 : .32);
+          sg.barrel.rotation.x = -recoil * (sg.kind === 'bombard' ? .18 : .12);
+        }
       }
     }
 

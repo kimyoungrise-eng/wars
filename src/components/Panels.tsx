@@ -3,8 +3,8 @@ import { ArrowLeft, ChevronDown, ChevronRight, Crosshair, Gamepad2, Info, Minus,
 import type { Mode, Stats, Tool } from '../game/Game';
 import type { Clip } from '../game/motion';
 import {
-  compTotal, isMountZone, MAX_ARMY, MOUNT_ZONE_NAMES, SHOTS, UNIT_CATEGORIES, UNIT_SPECS, UNIT_TYPES, WEAPONS, ZONE_NAMES,
-  type Composition, type Gear, type MountZone, type Projectile, type Team, type UnitCategory, type UnitType, type Zone,
+  compTotal, isBeastMount, isMountZone, MAX_ARMY, MOUNT_ZONE_NAMES, SHOTS, UNIT_CATEGORIES, UNIT_SPECS, UNIT_TYPES, WEAPONS, ZONE_NAMES,
+  type Composition, type Gear, type MountZone, type Projectile, type Team, type UnitCategory, type UnitSpec, type UnitType, type Zone,
 } from '../game/units';
 import { Flag, PoseArt, Portrait, ToolArt, VitalIcon } from './Artwork';
 
@@ -14,10 +14,11 @@ const clips: [Clip, string][] = [
 ];
 export const tools: [Tool, string][] = [['wound', 'Wound'], ['sever', 'Sever'], ['kick', 'Kick'], ['arrow', 'Arrow']];
 const bodyOrder: Zone[] = ['head', 'torso', 'armR', 'armL', 'foreR', 'foreL', 'legR', 'legL', 'shinR', 'shinL', 'waist'];
-const mountOrderFor = (mount?: 'horse' | 'elephant' | 'dragon'): MountZone[] => {
+const mountOrderFor = (mount?: UnitSpec['mount']): MountZone[] => {
   if (mount === 'dragon') return ['mountHead', 'mountBody', 'mountWingL', 'mountWingR', 'mountTail', 'mountLegFL', 'mountLegFR', 'mountLegBL', 'mountLegBR'];
   if (mount === 'elephant') return ['mountHead', 'mountTrunk', 'mountBody', 'mountLegFL', 'mountLegFR', 'mountLegBL', 'mountLegBR'];
   if (mount === 'horse') return ['mountHead', 'mountBody', 'mountLegFL', 'mountLegFR', 'mountLegBL', 'mountLegBR'];
+  if (mount === 'bear' || mount === 'lion' || mount === 'sabertooth' || mount === 'wolf') return ['mountHead', 'mountBody', 'mountTail', 'mountLegFL', 'mountLegFR', 'mountLegBL', 'mountLegBR'];
   return [];
 };
 
@@ -135,7 +136,8 @@ interface ActionProps {
 const projectiles: Record<Projectile, string> = {
   arrow: 'Arrow', bolt: 'Bolt', pilum: 'Pilum', ball: 'Ball',
   fireball: 'Fire', dragonFlame: 'Flame', hex: 'Hex', bullet: 'Bullet', plasma: 'Plasma',
-  shuriken: 'Star', boulder: 'Rock', harpoon: 'Spear', cannonball: 'Shell',
+  shuriken: 'Star', boulder: 'Rock', harpoon: 'Spear', cannonball: 'Shell', grenade: 'Bomb', stone: 'Stone',
+  boomerang: 'Boomer', flame: 'Napalm',
 };
 const meleeChoices = (Object.keys(WEAPONS) as Gear[]).filter(g => !('projectile' in WEAPONS[g]));
 
@@ -158,7 +160,7 @@ export function UnitPanel({ stats, unit, clip, tool, mapping, setMap, play, hit,
     ? (impact.zone === 'shield' ? 'Shield' : isMountZone(impact.zone) ? MOUNT_ZONE_NAMES[impact.zone] : ZONE_NAMES[impact.zone])
     : '';
   const report = impact && !fallen ? `${hitLabel}: -${Math.ceil(impact.lost)}${impact.zone === 'shield' ? ' durability' : ' HP'}` : '';
-  const hasMount = !!(stats?.hasRiderMount ?? (spec.mount && spec.mount !== 'dragon'));
+  const hasMount = !!(stats?.hasRiderMount ?? (spec.mount && !isBeastMount(spec.mount)));
   const mountMax = stats?.mountMaxHp ?? spec.mountHp ?? 0;
   const mountZones = mountOrderFor(spec.mount);
   return <section className={`panel unit-panel ${mapping ? 'mapping' : ''}`} aria-label="Warrior controls">

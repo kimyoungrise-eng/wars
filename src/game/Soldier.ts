@@ -5,7 +5,7 @@ import { createModel, type Model, type Side, SIDES, sign } from './model';
 import { ink, ivory, matte, part, silver } from './forge';
 import { Ragdoll } from './physics';
 import {
-  type DamageType, type Gear, isMountZone, MOUNT_ZONE_NAMES, type MountZone,
+  type DamageType, type Gear, isBeastMount, isMountZone, MOUNT_ZONE_NAMES, type MountZone,
   type Projectile, SHOTS, type SoundKind, type Team, type UnitSpec,
   type UnitType, UNIT_SPECS, type Weapon, WEAPONS, type Zone, ZONE_NAMES, ZONES,
 } from './units';
@@ -41,8 +41,10 @@ export interface World {
   scene: THREE.Scene;
   showcase: boolean;
   goreMul: number;
-  sound(kind: SoundKind): void;
+  sound(kind: SoundKind, gain?: number, pan?: number): void;
   effect(kind: Burst, point: THREE.Vector3, dir?: THREE.Vector3, strength?: number): void;
+  muzzleFlash?(origin: THREE.Vector3, dir: THREE.Vector3, caliber?: 'pistol' | 'rifle' | 'smg' | 'musket' | 'cannon'): void;
+  explode?(point: THREE.Vector3, radius: number, kind?: 'fire' | 'hex' | 'plasma' | 'dragon', team?: Team): void;
   spill(pos: THREE.Vector3, size: number, tone?: BloodTone): void;
   streak?(pos: THREE.Vector3, dir: THREE.Vector3, size: number, tone?: BloodTone): void;
   ring?(point: THREE.Vector3, colorHex?: number, maxScale?: number, duration?: number): void;
@@ -50,6 +52,7 @@ export interface World {
   event(team: Team, text: string): void;
   impact(amount: number): void;
   drop(object: THREE.Object3D, dir: THREE.Vector3, flesh: boolean, power: number): void;
+  toppleMount?(object: THREE.Object3D, side: number, restY: number, duration?: number, slideDist?: number): void;
   shoot(shooter: Soldier, kind: Projectile, origin: THREE.Vector3, aim: THREE.Vector3, damage: number, penetration: number, splash?: number): void;
   shake(amount: number): void;
   recoil?(amount: number): void;
@@ -57,6 +60,7 @@ export interface World {
   damagePopup?(point: THREE.Vector3, text: string, kind: 'normal' | 'headshot' | 'crit' | 'block' | 'parry'): void;
   onPlayerFeedback?(kind: 'hit' | 'headshot' | 'parry' | 'dodge' | 'ult' | 'rampage'): void;
   onRampage?(soldier: Soldier): void;
+  allies?(team: Team): Soldier[];
 }
 
 export interface Blow {
@@ -91,6 +95,115 @@ const surfaceRay = new THREE.Raycaster();
 const unitZ = q();
 let nextId = 0;
 
+const heavyChopGears = new Set<Gear>([
+  'dane', 'viking', 'dwarfAxe', 'labrys', 'halberd', 'jiHalberd', 'scythe', 'zweihander',
+  'hellBlade', 'royalSword', 'obsidian', 'falx', 'varangianAxe', 'sagaris', 'celticSword',
+  'tomahawk', 'stoneAxe', 'titanBlade',
+]);
+const bluntGears = new Set<Gear>([
+  'maul', 'club', 'stoneClub', 'holyHammer', 'boStaff', 'taiaha', 'tusk', 'fists', 'assyrianMace',
+  'woodenClub', 'golemFist', 'anubisCrook', 'ruyiStaff', 'mjolnir', 'kanabo', 'medKit',
+]);
+const pierceGears = new Set<Gear>([
+  'spear', 'dory', 'trident', 'lance', 'valkyrieSpear', 'immortalSpear', 'iklwa',
+  'pitchfork', 'rapier', 'knife', 'sarissa', 'contus',
+  'flintSpear', 'boneSpear', 'masaiSpear', 'stiletto', 'vajra',
+]);
+const bladeGears = new Set<Gear>([
+  'sword', 'katana', 'arming', 'gladius', 'ninjato', 'bloodBlade', 'scimitar',
+  'templarSword', 'talwar', 'shashka', 'mongolSabre', 'cutlass', 'khopesh', 'claws',
+  'zombieClaws', 'twin', 'falcata', 'urumi', 'kukri', 'kopis',
+  'curvedDagger', 'bearClaw', 'lionBite', 'saberBite', 'wolfBite',
+]);
+const metalShieldUnits = new Set<UnitType>([
+  'knight', 'dwarf', 'cavalry', 'hussar', 'templar', 'paladin', 'valkyrie', 'rajput', 'king',
+  'phalanx', 'kalari', 'carthaginian', 'varangian',
+]);
+
+function swingSoundFor(gear: Gear, kind: string): SoundKind {
+  if (kind === 'punch' || kind === 'bash') return 'clubSwing';
+  if (heavyChopGears.has(gear)) return 'heavySlash';
+  if (bluntGears.has(gear)) return 'clubSwing';
+  if (kind === 'thrust' || pierceGears.has(gear)) return 'stab';
+  if (bladeGears.has(gear)) return 'swordSlash';
+  return 'swordSlash';
+}
+
+function playImpactSounds(
+  world: World,
+  blow: Blow,
+  armorHit: boolean,
+  glance: boolean,
+  isHeadshot: boolean,
+  hasBlood: boolean,
+  bloodIntensity: number,
+) {
+  const proj = blow.projectile;
+  const gear = blow.gear;
+  const blunt = blow.kind === 'blunt';
+
+  if (isHeadshot) {
+    world.sound('headshot');
+    if (armorHit || glance) {
+      world.sound(proj === 'bullet' || proj === 'ball' ? 'bulletRicochet' : 'helmetDing');
+    } else if (proj === 'arrow' || proj === 'bolt' || proj === 'pilum' || proj === 'shuriken' || proj === 'harpoon') {
+      world.sound('arrowFlesh');
+    } else if (proj === 'bullet' || proj === 'ball') {
+      world.sound('bulletFlesh');
+      if (hasBlood) world.sound('bloodSquirt', 0.48);
+    } else if (blunt) {
+      world.sound('bluntCrush');
+      world.sound('boneCrack');
+    } else {
+      world.sound(gear && heavyChopGears.has(gear) ? 'axeChop' : 'bloodSlash');
+      if (hasBlood) world.sound('bloodSquirt', 0.45);
+    }
+    return;
+  }
+
+  // Ranged projectile hits
+  if (proj === 'arrow' || proj === 'bolt' || proj === 'pilum' || proj === 'shuriken' || proj === 'harpoon') {
+    if (glance || armorHit) world.sound('arrowArmor');
+    else world.sound('arrowFlesh');
+    return;
+  }
+  if (proj === 'bullet' || proj === 'ball') {
+    if (glance || armorHit) world.sound('bulletRicochet');
+    else world.sound('bulletFlesh');
+    return;
+  }
+  if (proj === 'boulder' || proj === 'cannonball' || proj === 'stone' || proj === 'boomerang') {
+    world.sound('bluntCrush');
+    if ((proj !== 'stone' && proj !== 'boomerang') || hasBlood) world.sound('boneCrack', proj === 'stone' || proj === 'boomerang' ? 0.65 : 1);
+    return;
+  }
+  if (proj === 'plasma' || proj === 'fireball' || proj === 'hex' || proj === 'dragonFlame' || proj === 'flame') {
+    return;
+  }
+
+  // Melee hits
+  if (glance || (armorHit && !blunt)) {
+    world.sound('clang');
+    if (!glance && hasBlood && blow.damage > 28) world.sound('flesh', 0.55);
+    return;
+  }
+  if (blunt) {
+    world.sound('bluntCrush');
+    if (blow.damage > 36 || blow.force > 5.5) world.sound('boneCrack', 0.85);
+    return;
+  }
+  if (gear && heavyChopGears.has(gear)) {
+    world.sound('axeChop');
+    if (hasBlood) world.sound('bloodSquirt', Math.min(0.55, 0.32 + bloodIntensity * 0.14));
+    return;
+  }
+  if (gear && pierceGears.has(gear) && blow.kind === 'pierce') {
+    world.sound('arrowFlesh', 0.88);
+    return;
+  }
+  world.sound('bloodSlash');
+}
+
 export class Soldier {
   readonly id = ++nextId;
   readonly spec: UnitSpec;
@@ -101,6 +214,7 @@ export class Soldier {
   readonly mountHealth: Partial<Record<MountZone, Health>> = {};
   readonly hasRiderMount: boolean;
   readonly isDragon: boolean;
+  readonly isBeast: boolean;
   readonly mountMaxHP: number;
   readonly name: string;
   readonly velocity = vec();
@@ -155,6 +269,9 @@ export class Soldier {
   private emptySwings = 0;
   private poolDelay = -1;
   private dripTimer = 0;
+  burnTimer = 0;
+  private burnTick = 0;
+  private healCooldown = 0;
 
   // WuWa-style action-RPG player combat state
   comboStep = 0;
@@ -175,6 +292,7 @@ export class Soldier {
     this.name = this.spec.name;
     this.hasRiderMount = this.spec.mount === 'horse' || this.spec.mount === 'elephant';
     this.isDragon = this.spec.mount === 'dragon';
+    this.isBeast = isBeastMount(this.spec.mount);
     this.mountMaxHP = this.spec.mountHp ?? 0;
     this.mountHP = this.mountMaxHP;
     this.model = createModel(type, team);
@@ -195,7 +313,13 @@ export class Soldier {
     this.health = state;
     this.boxes = hitBoxes(this.model);
     if (this.model.mount) {
-      const beastMul = this.spec.mount === 'dragon' ? 1.45 : this.spec.mount === 'elephant' ? 1.25 : .78;
+      const beastMul = this.spec.mount === 'dragon' ? 1.45
+        : this.spec.mount === 'elephant' ? 1.25
+        : this.spec.mount === 'bear' ? 1.15
+        : this.spec.mount === 'sabertooth' ? .95
+        : this.spec.mount === 'lion' ? .88
+        : this.spec.mount === 'wolf' ? .72
+        : .78;
       for (const box of this.boxes.entries) {
         if (box.part === 'mount' && isMountZone(box.zone)) {
           const max = Math.round(mountEndurance[box.zone] * beastMul);
@@ -208,11 +332,19 @@ export class Soldier {
     this.boxes.refresh();
   }
 
-  get activeMount(): 'horse' | 'elephant' | 'dragon' | undefined {
+  get activeMount(): 'horse' | 'elephant' | 'dragon' | 'bear' | 'lion' | 'sabertooth' | 'wolf' | undefined {
     return this.mountDead ? undefined : this.spec.mount;
   }
   get mountLabel(): string {
-    return this.spec.mount === 'elephant' ? 'War Elephant' : this.spec.mount === 'dragon' ? 'Dragon' : 'Warhorse';
+    switch (this.spec.mount) {
+      case 'elephant': return 'War Elephant';
+      case 'dragon': return 'Dragon';
+      case 'bear': return 'Grizzly Bear';
+      case 'lion': return 'Lion';
+      case 'sabertooth': return 'Saber-Tooth';
+      case 'wolf': return 'Dire Wolf';
+      default: return 'Warhorse';
+    }
   }
   get effectiveSpeed(): number {
     if (this.rampaging) return this.spec.speed * 1.42;
@@ -251,7 +383,7 @@ export class Soldier {
   }
   get ready() { return !this.dead && !this.fallen && this.knockTime <= 0; }
   get incapacitated() {
-    if (this.rampaging || this.isDragon) return !this.ready;
+    if (this.rampaging || this.isBeast) return !this.ready;
     return !this.ready || (!this.hasHand('L') && !this.hasHand('R'));
   }
   get status() {
@@ -276,7 +408,7 @@ export class Soldier {
     return armor * (1 - (this.health?.[z]?.wear ?? 0) * .67);
   }
   mountProtection(z: MountZone) {
-    const base = this.isDragon ? .52 : this.spec.mount === 'elephant' ? (z === 'mountHead' || z === 'mountBody' ? .42 : .24) : (this.type === 'cavalry' ? .36 : .14);
+    const base = this.isDragon ? .52 : this.spec.mount === 'bear' ? .36 : this.spec.mount === 'elephant' ? (z === 'mountHead' || z === 'mountBody' ? .42 : .24) : (this.type === 'cavalry' ? .36 : .14);
     const wear = this.mountHealth[z]?.wear ?? 0;
     return base * (1 - wear * .7);
   }
@@ -319,7 +451,7 @@ export class Soldier {
 
   center(zone: Zone | MountZone = 'torso', out = vec()) {
     let lookup: Zone | MountZone = zone;
-    if ((this.isDragon || this.rampaging) && !isMountZone(zone)) {
+    if ((this.isBeast || this.rampaging) && !isMountZone(zone)) {
       lookup = zone === 'head' ? 'mountHead' : 'mountBody';
     }
     const box = this.boxes.entries.find(b => b.zone === lookup && b.active)
@@ -378,7 +510,7 @@ export class Soldier {
     this.sequence++;
     this.anim = 'attack';
     this.stamina = Math.max(0, this.stamina - (bash ? 15 : w.cost));
-    if ((this.type === 'minotaur' || this.type === 'werewolf' || this.type === 'troll' || this.type === 'elephant' || this.type === 'dragon' || this.type === 'demon' || this.type === 'giant') && this.sequence % 2 === 0) {
+    if ((this.type === 'minotaur' || this.type === 'werewolf' || this.type === 'troll' || this.type === 'elephant' || this.type === 'dragon' || this.type === 'demon' || this.type === 'giant' || this.isBeast) && this.sequence % 2 === 0) {
       this.world.sound('roar');
     }
     return this.attack;
@@ -415,8 +547,40 @@ export class Soldier {
         const aimPt = vec(origin.x + Math.sin(ang) * baseDist, targetY, origin.z + Math.cos(ang) * baseDist);
         this.world.shoot(this, kind, origin, aimPt, weapon.damage * .95, weapon.penetration, weapon.splash);
       }
-      this.world.sound(kind === 'dragonFlame' ? 'roar' : kind === 'fireball' || kind === 'hex' ? 'magic' : kind === 'plasma' ? 'plasma' : kind === 'ball' || kind === 'bullet' ? 'shot' : 'bow');
-      this.world.effect(kind === 'hex' ? 'hex' : kind === 'plasma' ? 'plasma' : 'fire', origin, fwd, 1.15);
+      if (kind === 'dragonFlame') {
+        this.world.sound('roar');
+        this.world.sound('fireRoar');
+        this.world.effect('fire', origin, fwd, 1.5);
+      } else if (kind === 'fireball' || kind === 'hex') {
+        this.world.sound('magic');
+        if (kind === 'fireball') this.world.sound('fireRoar');
+        this.world.effect(kind === 'hex' ? 'hex' : 'fire', origin, fwd, 1.15);
+      } else if (kind === 'plasma') {
+        this.world.sound('plasma');
+        this.world.effect('plasma', origin, fwd, 1.0);
+      } else if (kind === 'cannonball') {
+        this.world.sound('cannon');
+        this.world.muzzleFlash?.(origin, fwd, 'cannon');
+      } else if (kind === 'ball') {
+        this.world.sound('musketShot');
+        this.world.muzzleFlash?.(origin, fwd, 'musket');
+      } else if (kind === 'bullet') {
+        this.world.sound(this.gear === 'mp40' ? 'smgShot' : this.gear === 'revolver' || this.gear === 'officerPistol' ? 'pistolShot' : 'rifleShot');
+        this.world.muzzleFlash?.(origin, fwd, this.gear === 'mp40' ? 'smg' : this.gear === 'revolver' || this.gear === 'officerPistol' ? 'pistol' : 'rifle');
+      } else if (kind === 'grenade') {
+        this.world.sound('grenadeThrow');
+        this.world.effect('spark', origin, fwd, .65);
+      } else if (kind === 'bolt') {
+        this.world.sound('crossbow');
+      } else if (kind === 'harpoon') {
+        this.world.sound('ballista');
+      } else if (kind === 'boulder') {
+        this.world.sound('catapult');
+      } else if (kind === 'pilum' || kind === 'shuriken') {
+        this.world.sound('throwBlade');
+      } else {
+        this.world.sound('bow');
+      }
       this.world.shake(.07);
       this.world.recoil?.(.035);
       this.ultCharge = Math.min(100, this.ultCharge + 14);
@@ -448,7 +612,7 @@ export class Soldier {
       if (d > skillRadius) continue;
       const dir = d > .01 ? delta.divideScalar(d) : fwd.clone();
       if (d > 1.35 && dir.dot(fwd) < -.15) continue;
-      const hitZone: Zone | MountZone = (enemy.isDragon || enemy.rampaging)
+      const hitZone: Zone | MountZone = (enemy.isBeast || enemy.rampaging)
         ? (aimHead ? 'mountHead' : 'mountBody')
         : (aimHead ? 'head' : 'torso');
       const hitPt = enemy.center(hitZone);
@@ -485,9 +649,7 @@ export class Soldier {
     this.world.slowMo?.(.26, .3);
     this.world.shake(.14);
     const origin = this.center('torso');
-    this.world.effect('fire', origin, Y, 2.2);
-    this.world.effect('spark', origin, Y, 2.5);
-    this.world.effect('dust', this.root.position.clone().setY(.1), Y, 2.0);
+    this.world.explode?.(origin, 4.6, 'fire', this.team);
     this.world.ring?.(this.root.position.clone().setY(.18), 0xffcf38, 6.2, .45);
     this.world.event(this.team, `${this.name}: RESONANCE BURST!`);
     this.world.onPlayerFeedback?.('ult');
@@ -500,7 +662,7 @@ export class Soldier {
       if (d > radius) continue;
       const dir = d > .01 ? delta.divideScalar(d) : this.forward(vec());
       const falloff = 1 - (d / radius) * .4;
-      const hitZone: Zone | MountZone = (enemy.isDragon || enemy.rampaging) ? 'mountBody' : 'torso';
+      const hitZone: Zone | MountZone = (enemy.isBeast || enemy.rampaging) ? 'mountBody' : 'torso';
       enemy.receive(
         { zone: hitZone, t: 0, point: enemy.center(hitZone), normal: dir.clone().negate(), part: isMountZone(hitZone) ? 'mount' : 'rider' },
         {
@@ -601,7 +763,7 @@ export class Soldier {
 
     // Keep player's primary weapon drawn unless dismounted from mount-only weapon or main hand was severed
     if (this.spec.sidearm) {
-      const needFootSidearm = this.hasRiderMount && this.mountDead && (this.spec.gear === 'tusk' || this.spec.gear === 'lance');
+      const needFootSidearm = this.hasRiderMount && this.mountDead && (this.spec.gear === 'tusk' || this.spec.gear === 'lance' || this.spec.gear === 'contus');
       this.backupDrawn = needFootSidearm || !this.mainHand || !this.hasHand('L');
     }
 
@@ -706,6 +868,67 @@ export class Soldier {
   }
 
   private decide(dt: number, enemies: Soldier[]) {
+    // Field Medic REAL SUPPORT AI: revive fallen comrades FIRST, then heal injured allies!
+    if (this.type === 'medic' && this.world.allies) {
+      this.healCooldown = Math.max(0, this.healCooldown - dt);
+      const allies = this.world.allies(this.team);
+      let fallenAlly: Soldier | null = null;
+      let fallenD2 = 16 * 16;
+      let hurtAlly: Soldier | null = null;
+      let hurtScore = 1;
+      for (const a of allies) {
+        if (a === this || a.isBeast || a.spec.siege) continue;
+        const d2 = a.root.position.distanceToSquared(this.root.position);
+        if (a.dead && d2 < fallenD2) {
+          fallenD2 = d2;
+          fallenAlly = a;
+        } else if (!a.dead && a.hp < a.spec.hp * 0.88) {
+          const ratio = a.hp / a.spec.hp;
+          if (ratio < hurtScore && d2 < 18 * 18) {
+            hurtScore = ratio;
+            hurtAlly = a;
+          }
+        }
+      }
+      const patient = fallenAlly ?? hurtAlly;
+      if (patient) {
+        const desired = toward.subVectors(patient.root.position, this.root.position).setY(0);
+        const dist = desired.length();
+        if (dist > 0.01) {
+          desired.normalize();
+          const desiredYaw = Math.atan2(desired.x, desired.z);
+          const diff = desiredYaw - this.root.rotation.y;
+          this.root.rotation.y += clamp(Math.atan2(Math.sin(diff), Math.cos(diff)), -dt * 8.5, dt * 8.5);
+        }
+        if (dist > 2.15) {
+          this.movement.copy(this.forward(front)).multiplyScalar(this.effectiveSpeed);
+          this.anim = 'run';
+        } else {
+          this.movement.set(0, 0, 0);
+          this.anim = 'cheer';
+          if (this.healCooldown <= 0) {
+            if (patient.dead) {
+              patient.revive();
+              this.healCooldown = 1.65;
+              this.world.event(this.team, `Medic revived ${patient.name}!`);
+            } else {
+              const healAmt = Math.min(42, patient.spec.hp - patient.hp);
+              patient.hp = Math.min(patient.spec.hp, patient.hp + healAmt);
+              patient.burnTimer = 0;
+              for (const z of ZONES) {
+                if (!patient.health[z].severed) patient.health[z].hp = Math.min(patient.health[z].max, patient.health[z].hp + 16);
+              }
+              this.healCooldown = 1.05;
+              this.world.ring?.(patient.root.position.clone().setY(0.15), 0x45ff8c, 1.4, 0.55);
+              this.world.effect('hex', patient.center('torso'), Y, 0.4);
+              this.world.damagePopup?.(patient.center('head').add(vec(0, 0.35, 0)), `+${Math.round(healAmt)}`, 'parry');
+              this.world.sound('magic', 0.45);
+            }
+          }
+        }
+        return;
+      }
+    }
     if (this.rethink <= 0 || !this.target || this.target.dead) {
       this.rethink = random(.25, .59);
       let best = Infinity, chosen: Soldier | null = null;
@@ -766,7 +989,7 @@ export class Soldier {
       return;
     }
     if (!this.ready || this.recover > 0) return;
-    if (!this.isDragon && !this.hasHand('L') && !this.hasHand('R')) {
+    if (!this.isBeast && !this.hasHand('L') && !this.hasHand('R')) {
       this.root.rotation.y += Math.sin(this.time * .52 + this.id) * dt * 9.6;
       this.movement.copy(this.forward(front)).multiplyScalar(2.27);
       this.anim = 'run';
@@ -779,8 +1002,10 @@ export class Soldier {
     }
     if (this.attack) return;
     if (this.spec.sidearm && !this.spec.siege) {
-      const needFootSidearm = this.hasRiderMount && this.mountDead && (this.spec.gear === 'tusk' || this.spec.gear === 'lance');
-      this.backupDrawn = this.hasHand('R') && (needFootSidearm || !this.mainHand || !this.hasHand('L') || dist < (this.backupDrawn ? 4.8 : 2.6));
+      const needFootSidearm = this.hasRiderMount && this.mountDead && (this.spec.gear === 'tusk' || this.spec.gear === 'lance' || this.spec.gear === 'contus');
+      const wantBackup = this.hasHand('R') && (needFootSidearm || !this.mainHand || !this.hasHand('L') || dist < (this.backupDrawn ? 4.8 : 2.6));
+      if (wantBackup && !this.backupDrawn) this.world.sound('bladeDraw', .72);
+      this.backupDrawn = wantBackup;
     }
     const gear = this.gear;
     const weapon: Weapon = WEAPONS[gear];
@@ -797,8 +1022,8 @@ export class Soldier {
     }
     const mnt = this.activeMount;
     if (weapon.projectile) {
-      const maxRange = this.spec.siege ? 28 : 19.5;
-      const minRange = this.spec.siege ? 5.5 : mnt ? 8.2 : 6.4;
+    const maxRange = this.spec.siege ? (this.spec.siege === 'greekFire' ? 11.5 : this.spec.siege === 'organGun' ? 22 : 28) : 19.5;
+    const minRange = this.spec.siege ? 5.5 : mnt ? 8.2 : 6.4;
       if (dist > maxRange || (dist > 13 && !this.spec.siege && this.emptySwings > 4)) {
         this.movement.copy(desired).multiplyScalar(pace);
       } else if (dist < minRange && !this.spec.siege && this.root.position.length() < 24 && !canStart) {
@@ -841,6 +1066,29 @@ export class Soldier {
     const speed = specShot.speed;
     const g = specShot.gravity ?? 9.81;
     this.pitch = Math.atan(.5 * g * dist / (speed * speed)) - .042;
+    // Play authentic bow draw / arrow nock right as the archer pulls back
+    if (!a.released && !a.drew && kind === 'arrow' && a.t > .12 && a.t < specShot.release - .15) {
+      a.drew = true;
+      if (this.world.showcase || this.controlled || Math.random() < .35) {
+        this.world.sound('bowDraw', this.world.showcase || this.controlled ? .72 : .42);
+      }
+    }
+    // Play authentic mechanical reload cycle right after firing
+    if (a.released && !a.reloaded && a.t >= Math.min(.92, specShot.release + .22)) {
+      a.reloaded = true;
+      if (this.world.showcase || this.controlled || Math.random() < .42) {
+        const gain = this.world.showcase || this.controlled ? .78 : .45;
+        if (a.gear === 'm1Garand') this.world.sound('garandPing', gain);
+        else if (a.gear === 'enfield') this.world.sound('rifleReload', gain);
+        else if (a.gear === 'mp40') this.world.sound('smgReload', gain);
+        else if (a.gear === 'revolver' || a.gear === 'officerPistol') this.world.sound('revolverReload', gain);
+        else if (kind === 'ball') this.world.sound('musketReload', gain);
+        else if (kind === 'cannonball') this.world.sound('cannonReload', gain);
+        else if (kind === 'bolt') this.world.sound('crossbowReload', gain);
+        else if (kind === 'harpoon') this.world.sound('ballistaReload', gain);
+        else if (kind === 'plasma') this.world.sound('plasmaReload', gain);
+      }
+    }
     if (a.released || a.t < specShot.release) return;
     a.released = true;
     const m = this.model;
@@ -851,15 +1099,35 @@ export class Soldier {
     } else if (kind === 'dragonFlame' && m.mount?.jaw) {
       from.set(0, .05, .48).applyMatrix4(m.mount.jaw.matrixWorld);
     } else if (kind === 'boulder' && m.siege?.arm) {
-      from.set(0, 1.72, -1.02).applyMatrix4(m.siege.arm.matrixWorld);
+      if (m.siege.kind === 'trebuchet') {
+        from.set(0, .3, -2.9).applyMatrix4(m.siege.arm.matrixWorld);
+      } else {
+        from.set(0, 1.72, -1.02).applyMatrix4(m.siege.arm.matrixWorld);
+      }
     } else if (kind === 'cannonball' && m.siege?.barrel) {
-      from.set(0, .14, 1.24).applyMatrix4(m.siege.barrel.matrixWorld);
+      from.set(0, m.siege.kind === 'bombard' ? .34 : .14, 1.24).applyMatrix4(m.siege.barrel.matrixWorld);
+    } else if (kind === 'fireball' && m.siege?.barrel && m.siege.kind === 'hwacha') {
+      from.set(0, .35, .65).applyMatrix4(m.siege.barrel.matrixWorld);
+    } else if (kind === 'fireball' && m.siege?.barrel && m.siege.kind === 'nestOfBees') {
+      from.set(0, .28, .62).applyMatrix4(m.siege.barrel.matrixWorld);
+    } else if (kind === 'grenade' && m.siege?.barrel && m.siege.kind === 'mortar') {
+      from.set(0, .92, .8).applyMatrix4(m.siege.barrel.matrixWorld);
+    } else if (kind === 'arrow' && m.siege?.kind === 'siegeTower') {
+      from.set(0, 4.65, 1.05).applyMatrix4(m.siege.group.matrixWorld);
+    } else if (kind === 'ball' && m.siege?.barrel && m.siege.kind === 'organGun') {
+      from.set(0, .1, .98).applyMatrix4(m.siege.barrel.matrixWorld);
+    } else if (kind === 'flame' && m.siege?.barrel && m.siege.kind === 'greekFire') {
+      from.set(0, .16, 1.48).applyMatrix4(m.siege.barrel.matrixWorld);
     } else if (kind === 'harpoon' && m.siege) {
       from.set(0, 1.56, 1.55).applyMatrix4(m.siege.group.matrixWorld);
     } else if (kind === 'fireball' || kind === 'hex') {
       from.set(0, 1.48, 0).applyMatrix4(m.main.matrixWorld);
     } else if (kind === 'ball' || kind === 'bullet' || kind === 'plasma') {
-      from.set(0, .112, a.gear === 'revolver' || a.gear === 'officerPistol' ? .46 : .98).applyMatrix4(m.main.matrixWorld);
+      const short = a.gear === 'revolver' || a.gear === 'officerPistol';
+      const barrelLen = short ? .46 : a.gear === 'mp40' ? .76 : a.gear === 'jezail' || a.gear === 'charleville' ? 1.18 : .98;
+      from.set(0, short ? .08 : .112, barrelLen).applyMatrix4(m.main.matrixWorld);
+    } else if (kind === 'grenade') {
+      from.copy(m.R.hand.getWorldPosition(from));
     } else if (m.ammo) {
       m.ammo.getWorldPosition(from);
     } else {
@@ -882,37 +1150,114 @@ export class Soldier {
     const w: Weapon = WEAPONS[a.gear];
     const dmg = kind === 'pilum' ? 48 : kind === 'shuriken' ? 34 : w.damage;
     const pen = kind === 'pilum' ? .58 : kind === 'shuriken' ? .42 : w.penetration;
-    this.world.shoot(this, kind, from, aim, dmg, pen, w.splash);
+    if (this.type === 'hwacha') {
+      // Iconic Korean Hwacha rocket storm: 12 blazing singijeon fire-arrows launched from honeycomb rack!
+      const side = vec().crossVectors(Y, aim.clone().sub(from)).normalize();
+      for (let i = 0; i < 12; i++) {
+        const col = (i % 4) - 1.5;
+        const row = Math.floor(i / 4) - 1;
+        const sAim = aim.clone().addScaledVector(side, col * 1.1 + random(-0.4, 0.4)).add(vec(0, row * 0.9 + random(0.4, 2.2), 0));
+        this.world.shoot(this, kind, from.clone().addScaledVector(side, col * 0.22).add(vec(0, row * 0.2, 0)), sAim, dmg, pen, w.splash);
+      }
+      this.world.sound('fireRoar', 1.05);
+      this.world.effect('smoke', from, Y, 1.4);
+    } else if (this.type === 'nestOfBees') {
+      // Song–Ming Chinese Nest of Bees: 10 rapid whistling fire-arrow rockets!
+      const side = vec().crossVectors(Y, aim.clone().sub(from)).normalize();
+      for (let i = 0; i < 10; i++) {
+        const aAng = (i / 10) * Math.PI * 2;
+        const sAim = aim.clone().addScaledVector(side, Math.cos(aAng) * 2.1 + random(-0.4, 0.4)).add(vec(0, Math.sin(aAng) * 1.2 + random(0.3, 1.8), 0));
+        this.world.shoot(this, kind, from.clone().addScaledVector(side, Math.cos(aAng) * 0.28).add(vec(0, Math.sin(aAng) * 0.25, 0)), sAim, dmg, pen, w.splash);
+      }
+      this.world.sound('fireRoar', 0.95);
+      this.world.effect('smoke', from, Y, 1.2);
+    } else if (this.type === 'organGun') {
+      // Medieval Ribauldequin: ALL 7 parallel bronze gun barrels fire simultaneously!
+      const side = vec().crossVectors(Y, aim.clone().sub(from)).normalize();
+      for (let i = -3; i <= 3; i++) {
+        const sAim = aim.clone().addScaledVector(side, i * 0.72).add(vec(0, random(-0.18, 0.22), 0));
+        this.world.shoot(this, kind, from.clone().addScaledVector(side, i * 0.17), sAim, dmg, pen, w.splash);
+      }
+      this.world.sound('cannon', 1.0);
+      this.world.effect('smoke', from, Y, 1.35);
+    } else if (this.type === 'greekFire') {
+      // Byzantine siphon: pressurized 3-jet cone of sticky liquid fire!
+      const side = vec().crossVectors(Y, aim.clone().sub(from)).normalize();
+      for (let i = -1; i <= 1; i++) {
+        const sAim = aim.clone().addScaledVector(side, i * 0.95).add(vec(0, random(-0.2, 0.4), 0));
+        this.world.shoot(this, kind, from.clone(), sAim, dmg, pen, w.splash);
+      }
+      this.world.sound('fireRoar', 0.92);
+      this.world.effect('fire', from, aim.clone().sub(from).normalize(), 1.25);
+    } else if (this.type === 'mortar') {
+      // High-arc 45° siege mortar bomb lobbed cleanly over shields & walls!
+      const highAim = aim.clone().add(vec(0, Math.max(4.5, dist * 0.34), 0));
+      this.world.shoot(this, kind, from, highAim, dmg, pen, w.splash);
+      this.world.sound('cannon', 1.1);
+      this.world.effect('smoke', from, Y, 1.6);
+    } else {
+      this.world.shoot(this, kind, from, aim, dmg, pen, w.splash);
+    }
 
+    const fwd = this.forward();
     if (kind === 'dragonFlame') {
       this.world.sound('roar');
-      this.world.effect('fire', from, this.forward(), 1.65);
-      this.world.shake(.1);
-    } else if (kind === 'fireball' || kind === 'hex') {
-      this.world.sound('magic');
-      this.world.effect(kind === 'fireball' ? 'fire' : 'hex', from, this.forward(), .65);
-      this.world.shake(.055);
+      this.world.sound('fireRoar');
+      this.world.effect('fire', from, fwd, 1.85);
+      this.world.shake(.11);
+    } else if (kind === 'fireball' || kind === 'hex' || kind === 'flame') {
+      if (kind === 'flame') {
+        this.world.sound('fireRoar', 0.72);
+        this.world.effect('fire', from, fwd, .95);
+        this.world.shake(.025);
+      } else {
+        this.world.sound('magic');
+        if (kind === 'fireball') this.world.sound('fireRoar');
+        this.world.effect(kind === 'fireball' ? 'fire' : 'hex', from, fwd, .85);
+        this.world.shake(.06);
+      }
+    } else if (kind === 'boomerang') {
+      this.world.sound('throwBlade', 0.85);
     } else if (kind === 'plasma') {
       this.world.sound('plasma');
-      this.world.effect('plasma', from, this.forward(), .6);
+      this.world.effect('plasma', from, fwd, .75);
       this.world.shake(.045);
     } else if (kind === 'cannonball') {
       this.world.sound('cannon');
-      this.world.effect('smoke', from, this.forward(), 1.35);
-      this.world.effect('fire', from, this.forward(), .95);
-      this.world.shake(.13);
+      this.world.muzzleFlash?.(from, fwd, 'cannon');
+      this.world.shake(.14);
     } else if (kind === 'boulder') {
-      this.world.sound('smash');
+      this.world.sound('catapult');
       this.world.effect('dust', from, Y, .7);
       this.world.shake(.09);
-    } else if (kind === 'ball' || kind === 'bullet') {
-      this.world.sound('shot');
-      this.world.effect('smoke', from, this.forward(), kind === 'ball' ? 1 : .55);
-      this.world.shake(kind === 'ball' ? .069 : .038);
-    } else if (kind === 'bolt' || kind === 'harpoon') {
-      this.world.sound('spring');
+    } else if (kind === 'grenade') {
+      this.world.sound('grenadeThrow');
+      this.world.effect('spark', from, fwd, .45);
+    } else if (kind === 'ball') {
+      this.world.sound('musketShot');
+      this.world.muzzleFlash?.(from, fwd, 'musket');
+      this.world.shake(.075);
+    } else if (kind === 'bullet') {
+      if (a.gear === 'revolver' || a.gear === 'officerPistol') {
+        this.world.sound('pistolShot');
+        this.world.muzzleFlash?.(from, fwd, 'pistol');
+        this.world.shake(.038);
+      } else if (a.gear === 'mp40') {
+        this.world.sound('smgShot');
+        this.world.muzzleFlash?.(from, fwd, 'smg');
+        this.world.shake(.028);
+      } else {
+        this.world.sound('rifleShot');
+        this.world.muzzleFlash?.(from, fwd, 'rifle');
+        this.world.shake(.052);
+      }
+    } else if (kind === 'harpoon') {
+      this.world.sound('ballista');
+      this.world.shake(.08);
+    } else if (kind === 'bolt') {
+      this.world.sound('crossbow');
     } else if (kind === 'pilum' || kind === 'shuriken') {
-      this.world.sound('swing');
+      this.world.sound('throwBlade');
     } else {
       this.world.sound('bow');
     }
@@ -922,13 +1267,19 @@ export class Soldier {
     const bash = a.kind === 'bash';
     const fist = a.kind === 'punch';
     const weapon: Weapon = WEAPONS[a.gear];
-    const beastAttack = (this.type === 'elephant' || this.rampaging) && !!this.model.mount && !this.mountDead;
+    const beastAttack = (this.type === 'elephant' || this.isBeast || this.rampaging) && !!this.model.mount && !this.mountDead;
     const isElephant = beastAttack && this.spec.mount === 'elephant';
-    const tool = beastAttack
+    const ramAttack = this.type === 'batteringRam' && !!this.model.siege?.barrel;
+    const tool = ramAttack
+      ? this.model.siege!.barrel!
+      : beastAttack
       ? this.model.mount!.head
       : bash ? this.shield : fist ? this.model[a.side].hand : a.side === 'L' && this.offhand ? this.offhand : this.held;
     if (!tool) return;
-    if (beastAttack) {
+    if (ramAttack) {
+      traceBase.set(0, 0, .65).applyMatrix4(tool.matrixWorld);
+      traceTip.set(0, .05, 2.05).applyMatrix4(tool.matrixWorld);
+    } else if (beastAttack) {
       const span = isElephant ? .45 : .32;
       traceBase.set(-span, -.1, isElephant ? .8 : .35).applyMatrix4(tool.matrixWorld);
       traceTip.set(span, .25, isElephant ? 1.9 : 1.05).applyMatrix4(tool.matrixWorld);
@@ -952,7 +1303,7 @@ export class Soldier {
       this.world.effect('spark', traceTip, Y, .42);
     }
     if (active && !a.released) {
-      this.world.sound(heavy ? 'smash' : 'swing');
+      this.world.sound(beastAttack ? 'clubSwing' : swingSoundFor(a.gear, a.kind));
       a.released = true;
     }
     // Luminous weapon swing trail ribbon during active blade arcs!
@@ -967,10 +1318,10 @@ export class Soldier {
       this.world.sound('thud');
       this.world.shake(.055);
     }
-    const maxTargets = beastAttack ? 4 : this.controlled ? 3 : (heavy && a.kind === 'cut') ? 3 : 1;
-    if (active && !this.manual && (tipSpeed > .32 || beastAttack || bash || fist || this.controlled) && a.contacted.size < maxTargets) {
-      const width = (isElephant ? .62 : beastAttack ? .45 : bash ? .25 : fist ? .18 : heavy ? .14 : .068) + (this.controlled ? .22 : 0);
-      const limit = ((weapon.tip + (isElephant ? 2.4 : this.activeMount ? 1.35 : 0)) * this.spec.scale + (this.controlled ? 2.45 : 1.85)) ** 2;
+    const maxTargets = beastAttack || ramAttack ? 4 : this.controlled ? 3 : (heavy && a.kind === 'cut') ? 3 : 1;
+    if (active && !this.manual && (tipSpeed > .32 || beastAttack || ramAttack || bash || fist || this.controlled) && a.contacted.size < maxTargets) {
+      const width = (isElephant || ramAttack ? .62 : beastAttack ? .45 : bash ? .25 : fist ? .18 : heavy ? .14 : .068) + (this.controlled ? .22 : 0);
+      const limit = ((weapon.tip + (isElephant || ramAttack ? 2.4 : this.activeMount ? 1.35 : 0)) * this.spec.scale + (this.controlled ? 2.45 : 1.85)) ** 2;
       for (const target of enemies) {
         if (target.dead || target === this || a.contacted.has(target.id) || this.root.position.distanceToSquared(target.root.position) > limit) continue;
         let hit = target.contact(traceBase, traceTip, width);
@@ -987,7 +1338,7 @@ export class Soldier {
         }
         if (!hit) continue;
         // If player is manually aiming at enemy's head and lands a high overhead/thrust hit near the head, honor the headshot!
-        if (this.controlled && !target.isDragon && !target.rampaging && !isMountZone(hit.zone) && (this.playerInput?.aimZone === 'head' || a.aimY > 1.5) && hit.zone === 'torso' && hit.point.y > target.center('torso').y + .18 * target.spec.scale) {
+        if (this.controlled && !target.isBeast && !target.rampaging && !isMountZone(hit.zone) && (this.playerInput?.aimZone === 'head' || a.aimY > 1.5) && hit.zone === 'torso' && hit.point.y > target.center('torso').y + .18 * target.spec.scale) {
           hit = { ...hit, zone: 'head', point: target.center('head') };
         }
         a.contacted.add(target.id);
@@ -1017,6 +1368,18 @@ export class Soldier {
           const isHead = hit.zone === 'head' || hit.zone === 'mountHead';
           this.ultCharge = Math.min(100, this.ultCharge + (isHead ? 24 : target.dead ? 22 : 14));
           this.world.onPlayerFeedback?.(isHead ? 'headshot' : 'hit');
+        }
+        if (this.type === 'titan') {
+          this.world.explode?.(hit.point, 2.35, 'fire', this.team);
+          if (!target.isDragon && target.type !== 'titan') target.burnTimer = Math.max(target.burnTimer, 3.8);
+        } else if (this.type === 'thor') {
+          this.world.effect('plasma', hit.point, Y, 0.9);
+          this.world.ring?.(hit.point.clone().setY(0.18), 0x45c8ff, 2.4, 0.42);
+          this.world.shake(0.09);
+        } else if (this.type === 'golem' || this.type === 'batteringRam') {
+          this.world.effect('dust', hit.point.clone().setY(0.1), Y, 1.8);
+          this.world.ring?.(hit.point.clone().setY(0.12), 0xd8c382, this.type === 'batteringRam' ? 2.6 : 2.2, 0.45);
+          this.world.shake(0.12);
         }
         if (haft) this.knock.addScaledVector(facing, -2.818);
         if (result === 'block') {
@@ -1080,9 +1443,23 @@ export class Soldier {
         else this.die(this.forward().negate(), 'waist', 2.43);
       }
     }
+    if (!this.dead && this.burnTimer > 0 && !this.isDragon && this.type !== 'titan') {
+      this.burnTimer -= dt;
+      this.burnTick -= dt;
+      if (this.burnTick <= 0) {
+        this.burnTick = 0.22;
+        const p = this.center('torso', pos);
+        this.world.effect('fire', p, Y, .48);
+        this.hp -= 2.2;
+        if (this.hp <= 0) {
+          if (this.hasRiderMount && !this.mountDead) this.killRider(this.forward().negate(), 'torso', 2.2);
+          else this.die(this.forward().negate(), 'torso', 2.2);
+        }
+      }
+    }
     if (!this.dead && this.mountMaxHP > 0 && !this.mountDead && this.mountBleed > 0) {
       this.mountHP -= this.mountBleed * dt;
-      if (this.isDragon) this.hp = Math.max(0, this.mountHP);
+      if (this.isBeast) this.hp = Math.max(0, this.mountHP);
       if (this.mountHP <= 0) this.killMount(this.forward().negate(), 3.2);
     }
     if (this.dead) {
@@ -1101,7 +1478,7 @@ export class Soldier {
         const d2 = other.root.position.distanceToSquared(this.root.position);
         if (d2 > trampleR2) continue;
         const dir = other.root.position.clone().sub(this.root.position).setY(.35).normalize();
-        const hitZone: Zone | MountZone = (other.isDragon || other.rampaging) ? 'mountBody' : 'torso';
+        const hitZone: Zone | MountZone = (other.isBeast || other.rampaging) ? 'mountBody' : 'torso';
         other.receive(
           { zone: hitZone, t: 0, point: other.center(hitZone), normal: dir.clone().negate(), part: isMountZone(hitZone) ? 'mount' : 'rider' },
           {
@@ -1169,8 +1546,10 @@ export class Soldier {
     this.root.position.y = this.jumpY;
 
     if (this.world.showcase && !this.controlled) {
-      this.root.position.clampLength(0, .713);
-      if (!this.fallen && this.knockTime === 0 && this.recover < -.285) this.root.position.multiplyScalar(Math.exp(-1.24 * dt));
+      if (!(this.hasRiderMount && this.mountDead)) {
+        this.root.position.clampLength(0, .713);
+        if (!this.fallen && this.knockTime === 0 && this.recover < -.285) this.root.position.multiplyScalar(Math.exp(-1.24 * dt));
+      }
     } else {
       const len = Math.hypot(this.root.position.x, this.root.position.z);
       if (len > 26) {
@@ -1263,7 +1642,14 @@ export class Soldier {
     this.lastHit = { zone: 'shield', lost: Math.min(blow.damage * wear, this.shieldHP), absorbed: blow.damage, age: 0 };
     this.shieldHP = Math.max(0, this.shieldHP - blow.damage * wear);
     this.stamina = Math.max(0, this.stamina - 8 - blow.force * 1.029);
-    this.world.sound(this.type === 'knight' || this.type === 'dwarf' || this.type === 'cavalry' ? 'clang' : 'shield');
+    const metalShield = metalShieldUnits.has(this.type);
+    if (blow.projectile === 'bullet' || blow.projectile === 'ball') {
+      this.world.sound(metalShield ? 'bulletRicochet' : 'woodBreak', .85);
+    } else if (blow.projectile === 'arrow' || blow.projectile === 'bolt' || blow.projectile === 'pilum' || blow.projectile === 'harpoon') {
+      this.world.sound(metalShield ? 'arrowArmor' : 'arrowWood');
+    } else {
+      this.world.sound(metalShield ? 'shieldMetal' : 'shield');
+    }
     this.world.effect(breaker ? 'splinter' : 'spark', hit.point, hit.normal);
     this.mark(shield, hit.point, hit.normal, true);
     this.motion.react(this, 'foreL', blow.dir, blow.force * .128);
@@ -1273,6 +1659,7 @@ export class Soldier {
       this.release(shield, blow.dir, 2.46);
       this.offhand = null;
       this.recover = .612;
+      this.world.sound(metalShield ? 'clang' : 'woodBreak');
       this.world.effect('splinter', hit.point);
       this.world.event(this.team, `${this.name} lost the shield`);
     }
@@ -1359,21 +1746,19 @@ export class Soldier {
     if (!this.dead && !this.riderDead) this.hp = Math.max(0, this.hp - loss);
     this.world.impact(force * (isHeadshot ? .018 : .012));
     if (armorHit || glance) this.world.effect('spark', point, normal, isHeadshot ? 1.45 : glance ? 1.23 : .619);
+    const hasBlood = !blow.sever && actual > 4 && (!blunt || actual > 9 || isHeadshot) && this.bloodKind !== 'none' && this.world.goreMul > 0;
+    const bloodIntensity = (blunt ? clamp(actual / 42, .42, 1.25) : armorHit ? .72 : clamp(actual / 22, .56, 2.15)) * (isHeadshot ? 1.65 : 1) * (glance ? .42 : 1);
+    playImpactSounds(this.world, blow, armorHit, glance, isHeadshot, hasBlood, bloodIntensity);
     if (isHeadshot) {
-      this.world.sound('headshot');
-      if (armorHit) this.world.sound('clang');
       this.world.ring?.(point.clone(), 0xff4c4c, 1.15, .24);
       this.world.damagePopup?.(point.clone().add(vec(0, .28, 0)), `${dealt} HEADSHOT!`, 'headshot');
       if (blow.fromPlayer) this.world.event(this.team === 'blue' ? 'red' : 'blue', `HEADSHOT! -${dealt}`);
-    } else {
-      this.world.sound(glance || armorHit && !blunt ? 'clang' : blunt || blow.projectile ? 'thud' : 'flesh');
-      if (blow.fromPlayer || this.controlled) {
-        this.world.damagePopup?.(
-          point.clone().add(vec(0, .22, 0)),
-          blow.crit ? `${dealt} CRIT!` : `${dealt}`,
-          blow.crit ? 'crit' : 'normal',
-        );
-      }
+    } else if (blow.fromPlayer || this.controlled) {
+      this.world.damagePopup?.(
+        point.clone().add(vec(0, .22, 0)),
+        blow.crit ? `${dealt} CRIT!` : `${dealt}`,
+        blow.crit ? 'crit' : 'normal',
+      );
     }
     // Project approximate capsule contacts back to the facets of the armor.
     surfaceRay.set(point.clone().addScaledVector(normal, .257), normal.clone().negate());
@@ -1470,7 +1855,7 @@ export class Soldier {
     mh.hp = Math.max(0, mh.hp - actual * (isHead ? 1.45 : sharp ? 1.35 : blow.projectile ? 1.3 : 1.05));
     const prevMountHp = this.mountHP;
     this.mountHP = Math.max(0, this.mountHP - loss);
-    if (this.isDragon) this.hp = this.mountHP;
+    if (this.isBeast) this.hp = this.mountHP;
     const dealt = Math.max(1, Math.round(loss));
     this.lastHit = {
       zone,
@@ -1480,7 +1865,9 @@ export class Soldier {
     };
     this.world.impact(force * (isHead ? .018 : .012));
     if (armor > .26) this.world.effect('spark', hit.point, normal, .75);
-    this.world.sound(isHead ? 'headshot' : blunt || blow.projectile ? 'thud' : 'flesh');
+    const mountHasBlood = !blow.sever && actual > 4 && this.world.goreMul > 0;
+    const mountBloodInt = clamp(actual / 24, .58, 2.3) * (isHead ? 1.55 : 1.15);
+    playImpactSounds(this.world, blow, armor > .26, false, isHead, mountHasBlood, mountBloodInt);
     if (Math.random() < .42 || isHead) this.world.sound(this.spec.mount === 'horse' ? 'hoof' : 'roar');
     if (blow.fromPlayer || this.controlled || isHead) {
       const tag = isHead ? `${dealt} BEAST HEAD!` : `${dealt} ${MOUNT_ZONE_NAMES[zone].toUpperCase()}`;
@@ -1500,9 +1887,23 @@ export class Soldier {
 
     const severableMountPart = zone !== 'mountBody';
     const canSeverPart = sharp || !!blow.projectile || (blunt && (actual > 26 || force > 5.5)) || blow.kind === 'pierce';
-    const wantSever = severableMountPart && (blow.sever || (canSeverPart && this.world.goreMul > 0 && mh.hp === 0 && actual > 12));
+    const wantSever = (severableMountPart && (blow.sever || (canSeverPart && this.world.goreMul > 0 && mh.hp === 0 && actual > 12)))
+      || (zone === 'mountBody' && !!blow.sever);
     if (wantSever) {
-      this.severMountPart(zone, blow.dir, force);
+      let severZone: MountZone = zone;
+      if (zone === 'mountBody') {
+        // Clicking an animal's torso with Sever cleanly removes its nearest intact head/leg/tail!
+        const candidates: MountZone[] = ['mountHead', 'mountLegFR', 'mountLegFL', 'mountLegBR', 'mountLegBL', 'mountTail'];
+        let bestZ: MountZone | null = null;
+        let bestD2 = Infinity;
+        for (const cz of candidates) {
+          if (this.missingMount(cz)) continue;
+          const d2 = this.center(cz).distanceToSquared(hit.point);
+          if (d2 < bestD2) { bestD2 = d2; bestZ = cz; }
+        }
+        if (bestZ) severZone = bestZ;
+      }
+      this.severMountPart(severZone, blow.dir, force);
     }
     if (this.mountHP <= 0 && !this.mountDead) {
       this.killMount(blow.dir, force);
@@ -1550,7 +1951,8 @@ export class Soldier {
     const point = partObj.getWorldPosition(vec());
     this.world.drop(partObj, dir.clone().setY(.35).normalize(), true, clamp(force * .72, 1.8, 4.6));
     this.bleed(point, vec(0, 1, 0).addScaledVector(dir, .35), 2.5, bk);
-    this.world.sound(this.spec.mount === 'horse' ? 'hoof' : 'roar');
+    this.world.sound('sever', .95);
+    this.world.sound(this.spec.mount === 'horse' ? 'hoof' : 'roar', .78);
     this.leaks.push({ anchor: stump, left: 4.2, timer: 0, tone: bk });
     this.mountBleed += zone === 'mountHead' ? 0 : zone.startsWith('mountLeg') ? 14 : 8.5;
     this.world.event(this.team, `${this.mountLabel}: ${MOUNT_ZONE_NAMES[zone].toLowerCase()} severed!`);
@@ -1562,7 +1964,7 @@ export class Soldier {
     }
   }
 
-  killMount(dir = this.forward().negate(), force = 3.6) {
+  killMount(dir = this.forward().negate(), _force = 3.6) {
     if (this.mountDead) return;
     this.mountDead = true;
     this.mountHP = 0;
@@ -1570,20 +1972,32 @@ export class Soldier {
     for (const box of this.boxes.entries) {
       if (box.part === 'mount') box.active = false;
     }
+    const fallSide = this.id % 2 ? 1 : -1;
+    const isElephant = this.spec.mount === 'elephant';
+    const isDragon = this.spec.mount === 'dragon';
+    const restY = isElephant ? .80 : isDragon ? .68 : this.spec.mount === 'bear' ? .56 : this.spec.mount === 'sabertooth' ? .44 : this.spec.mount === 'lion' ? .42 : this.spec.mount === 'wolf' ? .34 : .36;
+    const fallDur = isElephant ? .92 : isDragon ? 1.05 : this.spec.mount === 'bear' ? .76 : .62;
+    const slideDist = isElephant ? .35 : isDragon ? .28 : .22;
     const mnt = this.model.mount;
     if (mnt) {
-      const sideFall = vec(dir.z * (this.id % 2 ? 1 : -1), .22, -dir.x * (this.id % 2 ? 1 : -1)).addScaledVector(dir, .45).normalize();
-      this.world.drop(mnt.group, sideFall, true, clamp(force * .35, 1.1, 2.2));
+      // Gently fold/buckle legs slightly as the beast begins collapsing
+      for (const leg of mnt.legs) leg.rotation.x += random(-.18, .18);
+      if (mnt.trunk) mnt.trunk.rotation.x = -.42;
+      if (this.world.toppleMount) {
+        this.world.toppleMount(mnt.group, fallSide, restY, fallDur, slideDist);
+      } else {
+        mnt.group.rotation.z = fallSide * Math.PI * .49;
+        mnt.group.position.y = restY;
+      }
       this.model.mount = null;
     }
     const groundPt = this.root.position.clone().setY(.04);
-    this.world.effect('dust', groundPt, Y, 1.85);
-    this.world.sound('thud');
+    this.world.effect('dust', groundPt, Y, isElephant ? 2.1 : 1.5);
     this.world.sound(this.spec.mount === 'horse' ? 'hoof' : 'roar');
-    this.world.spill(groundPt, random(1.05, 1.65) * Math.max(1, this.spec.scale), this.mountBloodKind);
+    this.world.spill(groundPt, random(1.15, 1.75) * Math.max(1, this.spec.scale), this.mountBloodKind);
     this.bleed(this.root.position.clone().setY(.75), Y, 2.2, this.mountBloodKind);
 
-    if (this.isDragon || this.riderDead) {
+    if (this.isBeast || this.riderDead) {
       this.dead = true;
       this.hp = 0;
       this.attack = null;
@@ -1591,14 +2005,19 @@ export class Soldier {
       return;
     }
 
-    // Rider survived! Dismount cleanly onto foot and keep fighting!
+    // Rider survived! Step cleanly to the opposite side of the falling beast so they NEVER clip inside!
+    const riderOffset = vec(fallSide * (isElephant ? .95 : .68), 0, isElephant ? .18 : 0).applyAxisAngle(Y, this.root.rotation.y);
+    this.root.position.add(riderOffset);
     this.model.riderBase.position.set(0, 0, 0);
+    this.knock.addScaledVector(riderOffset.clone().normalize(), isElephant ? 2.6 : 1.9).setY(0);
     this.attack = null;
-    this.knockTime = .38;
-    this.knockSign = this.id % 2 ? 1 : -1;
-    if (this.spec.sidearm && (this.spec.gear === 'tusk' || this.spec.gear === 'lance')) {
+    this.knockTime = .42;
+    this.knockSign = fallSide;
+    if (this.spec.sidearm && (this.spec.gear === 'tusk' || this.spec.gear === 'lance' || this.spec.gear === 'contus')) {
       this.backupDrawn = true;
+      this.world.sound('bladeDraw', .78);
     }
+    void dir;
     this.world.event(this.team, `${this.mountLabel} fell — ${this.name} fights on foot!`);
   }
 
@@ -1696,9 +2115,13 @@ export class Soldier {
     if (hand) impulse.x += .484 * sign(k);
     this.world.drop(limb, impulse.normalize(), this.bloodKind !== 'none', clamp(force * .716, 1.61, 5));
     this.bleed(point, vec(0, 1, 0).addScaledVector(dir, .35), 2.15);
-    if (this.bloodKind !== 'none') {
+    this.world.sound('sever');
+    if (this.bloodKind !== 'none' && this.world.goreMul > 0) {
+      this.world.sound('bloodSquirt', 0.48);
       this.leaks.push({ anchor: stump, left: 3.6, timer: 0, tone: this.bloodKind });
       this.bleeding += top || head ? 0 : hand ? 4.2 : 7.4;
+    } else {
+      this.world.sound('boneCrack');
     }
     if (top || head) {
       if (!this.dead && !this.riderDead) {
@@ -1717,9 +2140,31 @@ export class Soldier {
     }
   }
 
+  revive() {
+    if (!this.dead || this.isBeast) return;
+    this.dead = false;
+    this.riderDead = false;
+    this.fallen = false;
+    this.hp = Math.round(this.spec.hp * 0.65);
+    this.stamina = 100;
+    this.burnTimer = 0;
+    this.recover = 0.25;
+    this.knock.set(0, 0, 0);
+    for (const z of ZONES) {
+      this.health[z].hp = Math.max(this.health[z].hp, Math.round(this.health[z].max * 0.6));
+    }
+    this.model.body.rotation.x = 0;
+    this.model.body.position.set(0, 0, 0);
+    this.anim = 'cheer';
+    this.world.ring?.(this.root.position.clone().setY(0.15), 0xffdf40, 1.9, 0.7);
+    this.world.effect('hex', this.center('torso'), Y, 0.75);
+    this.world.damagePopup?.(this.center('head').add(vec(0, 0.45, 0)), 'REVIVED!', 'crit');
+    this.world.sound('magic', 0.85);
+  }
+
   die(dir = this.forward().negate(), zone: Zone = 'torso', force = 3.35) {
     if (this.dead) return;
-    if (this.isDragon) {
+    if (this.isBeast) {
       this.killMount(dir, force);
       return;
     }
@@ -1730,11 +2175,25 @@ export class Soldier {
     this.attack = null;
     this.dropWeapons(dir);
     if (this.model.mount) {
-      // Topple mount onto the battlefield and drop rider cleanly to ground ragdoll
+      // Smoothly topple mount onto its side and place rider cleanly beside it!
       this.mountDead = true;
       this.mountHP = 0;
-      this.model.mount.group.rotation.z = Math.PI * .44 * (this.id % 2 ? 1 : -1);
-      this.model.mount.group.position.y = this.spec.mount === 'elephant' ? .72 : .35;
+      const fallSide = this.id % 2 ? 1 : -1;
+      const isElephant = this.spec.mount === 'elephant';
+      const restY = isElephant ? .80 : .36;
+      const fallDur = isElephant ? .92 : .62;
+      const mnt = this.model.mount;
+      for (const leg of mnt.legs) leg.rotation.x += random(-.18, .18);
+      if (mnt.trunk) mnt.trunk.rotation.x = -.42;
+      if (this.world.toppleMount) {
+        this.world.toppleMount(mnt.group, fallSide, restY, fallDur, isElephant ? .35 : .22);
+      } else {
+        mnt.group.rotation.z = fallSide * Math.PI * .49;
+        mnt.group.position.y = restY;
+      }
+      this.model.mount = null;
+      const riderOffset = vec(fallSide * (isElephant ? .95 : .68), 0, isElephant ? .18 : 0).applyAxisAngle(Y, this.root.rotation.y);
+      this.root.position.add(riderOffset);
       this.model.riderBase.position.set(0, 0, 0);
     }
     if (this.model.siege) {
@@ -1744,6 +2203,7 @@ export class Soldier {
       this.world.effect('splinter', this.root.position.clone().add(vec(0, .9, 0)), Y, 1.4);
     }
     this.ragdoll = new Ragdoll(this.model, this.velocity, dir, zone, clamp(force, 2.53, 9.5));
+    this.world.sound('bodyFall');
     this.world.event(this.team, `${this.name} fell`);
     this.poolDelay = .74;
     this.model.pupils.position.y = .011;
